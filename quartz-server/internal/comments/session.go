@@ -1,15 +1,40 @@
 package comments
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"goblincwl/quartz-server/internal/secretbox"
 	"gopkg.in/yaml.v3"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
+
+// Use the cached JWT expiry to schedule refresh. Artalk still validates the
+// token on every request, including opaque tokens without an expiry claim.
+func reusableSessionToken(token string, now time.Time) bool {
+	if token == "" {
+		return false
+	}
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return true
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return true
+	}
+	var claims struct {
+		ExpiresAt int64 `json:"exp"`
+	}
+	if json.Unmarshal(payload, &claims) != nil || claims.ExpiresAt == 0 {
+		return true
+	}
+	return now.Add(30 * time.Second).Before(time.Unix(claims.ExpiresAt, 0))
+}
 
 type cachedSession struct {
 	Key   string `json:"key"`

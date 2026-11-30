@@ -2,7 +2,9 @@ package comments
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -199,6 +201,49 @@ func TestAdminGuardLoginRequiredRefreshesPersistedSession(t *testing.T) {
 			result, err := client.Do(context.Background(), "/api/v2/pages", true, "GET", nil)
 			if err != nil || result["ok"] != true || logins != 1 {
 				t.Fatalf("result=%v err=%v logins=%d", result, err, logins)
+			}
+		})
+	}
+}
+
+func TestExpiredArtalkTokensAreRefreshedBeforeRequest(t *testing.T) {
+	ctx := context.Background()
+	now := time.Unix(1800000000, 0)
+	for _, cachedInMemory := range []bool{false, true} {
+		t.Run(fmt.Sprintf("memory=%t", cachedInMemory), func(t *testing.T) {
+			stale := "header." + base64.RawURLEncoding.EncodeToString(
+				[]byte(fmt.Sprintf(`{"exp":%d}`, now.Add(10*time.Second).Unix())),
+			) + ".signature"
+			var logins atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/api/v2/user/access_token" {
+					logins.Add(1)
+					fmt.Fprint(w, `{"token":"fresh"}`)
+					return
+				}
+				if r.Header.Get("Authorization") != "Bearer fresh" {
+					t.Error("sent stale administrator token")
+					w.WriteHeader(http.StatusForbidden)
+					return
+				}
+				fmt.Fprint(w, `{"ok":true}`)
+			}))
+			defer server.Close()
+			client := Client{
+				Settings: func(context.Context) (map[string]any, error) {
+					return map[string]any{"api.artalk.url": server.URL, "api.artalk.email": "admin@example.test", "api.artalk.password": "password"}, nil
+				},
+				Now:      func() time.Time { return now },
+				Sessions: &SessionStore{loaded: true, state: sessionState{Sessions: map[string]cachedSession{}}},
+			}
+			_, _, key, _ := client.configuration(ctx)
+			client.Sessions.state.Sessions["backend"] = cachedSession{key, stale}
+			if cachedInMemory {
+				client.key, client.token = key, stale
+			}
+			result, err := client.Do(ctx, "/api/v2/pages", true, "GET", nil)
+			if err != nil || result["ok"] != true || logins.Load() != 1 {
+				t.Fatalf("result=%v err=%v logins=%d", result, err, logins.Load())
 			}
 		})
 	}

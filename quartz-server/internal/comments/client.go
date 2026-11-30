@@ -180,7 +180,8 @@ func (c *Client) configuration(ctx context.Context) (string, map[string]any, str
 func (c *Client) authenticate(ctx context.Context, base string, credentials map[string]any, key string) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.key == key && c.token != "" {
+	now := c.now()
+	if c.key == key && reusableSessionToken(c.token, now) {
 		return c.token, nil
 	}
 	if credentials["email"] == "" || credentials["password"] == "" {
@@ -195,7 +196,7 @@ func (c *Client) authenticate(ctx context.Context, base string, credentials map[
 	if err := sessions.load(); err != nil {
 		return "", err
 	}
-	if saved := sessions.state.Sessions[c.sessionScope()]; saved.Key == key && saved.Token != "" {
+	if saved := sessions.state.Sessions[c.sessionScope()]; saved.Key == key && reusableSessionToken(saved.Token, now) {
 		c.key, c.token = key, saved.Token
 		return c.token, nil
 	}
