@@ -359,7 +359,7 @@ func (s Store) Timeline(ctx context.Context) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	thresholdMonth := time.Date(end.Year(), end.Month()-6, 1, 0, 0, 0, time.UTC)
+	thresholdMonth := time.Date(end.Year(), end.Month()-6, 1, 0, 0, 0, 0, time.UTC)
 	lastDay := thresholdMonth.AddDate(0, 1, -1).Day()
 	threshold := thresholdMonth.AddDate(0, 0, min(end.Day(), lastDay)-1)
 
@@ -377,7 +377,7 @@ func (s Store) Timeline(ctx context.Context) (map[string]any, error) {
 		dimension = "month"
 		format = "2006-01"
 		periodStart = func(date time.Time) time.Time {
-			return time.Date(date.Year(), date.Month(), 1, 0, 0, 0, time.UTC)
+			return time.Date(date.Year(), date.Month(), 1, 0, 0, 0, 0, time.UTC)
 		}
 		step = func(date time.Time) time.Time { return date.AddDate(0, 1, 0) }
 		earliest = periodStart(end).AddDate(0, -5, 0)
