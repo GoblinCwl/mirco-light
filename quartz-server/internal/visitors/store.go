@@ -349,7 +349,7 @@ func (s Store) Timeline(ctx context.Context) (map[string]any, error) {
 		return nil, err
 	}
 	if first == nil {
-		return map[string]any{"dimension": "day", "points": []any{}, "total": 0}, nil
+		return map[string]any{"dimension": "week", "points": []any{}, "total": 0}, nil
 	}
 	start, err := time.Parse("2006-01-02", *first)
 	if err != nil {
@@ -359,17 +359,34 @@ func (s Store) Timeline(ctx context.Context) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	monthly := end.Sub(start) >= 30*24*time.Hour
-	expression := "day"
-	dimension := "day"
-	format := "2006-01-02"
-	if monthly {
+	thresholdMonth := time.Date(end.Year(), end.Month()-6, 1, 0, 0, 0, time.UTC)
+	lastDay := thresholdMonth.AddDate(0, 1, -1).Day()
+	threshold := thresholdMonth.AddDate(0, 0, min(end.Day(), lastDay)-1)
+
+	expression := "DATE_FORMAT(DATE_SUB(day, INTERVAL WEEKDAY(day) DAY), '%Y-%m-%d')"
+	dimension := "week"
+	format := time.DateOnly
+	weekStart := func(date time.Time) time.Time {
+		return date.AddDate(0, 0, -(int(date.Weekday())+6)%7)
+	}
+	periodStart := weekStart
+	step := func(date time.Time) time.Time { return date.AddDate(0, 0, 7) }
+	earliest := weekStart(end).AddDate(0, 0, -35)
+	if !start.After(threshold) {
 		expression = "SUBSTRING(day,1,7)"
 		dimension = "month"
 		format = "2006-01"
-		start = time.Date(start.Year(), start.Month(), 1, 0, 0, 0, 0, time.UTC)
+		periodStart = func(date time.Time) time.Time {
+			return time.Date(date.Year(), date.Month(), 1, 0, 0, 0, time.UTC)
+		}
+		step = func(date time.Time) time.Time { return date.AddDate(0, 1, 0) }
+		earliest = periodStart(end).AddDate(0, -5, 0)
 	}
-	rows, err := s.DB.QueryContext(ctx, "SELECT "+expression+" AS period,count(DISTINCT identity) FROM daily_visitors WHERE day<=? GROUP BY "+expression+" ORDER BY period", today)
+	start = periodStart(start)
+	if start.Before(earliest) {
+		start = earliest
+	}
+	rows, err := s.DB.QueryContext(ctx, "SELECT "+expression+" AS period,count(DISTINCT identity) FROM daily_visitors WHERE day BETWEEN ? AND ? GROUP BY "+expression+" ORDER BY period", start.Format(time.DateOnly), today)
 	if err != nil {
 		return nil, err
 	}
@@ -392,11 +409,7 @@ func (s Store) Timeline(ctx context.Context) (map[string]any, error) {
 	for !start.After(end) {
 		period := start.Format(format)
 		points = append(points, map[string]any{"period": period, "count": counts[period]})
-		if monthly {
-			start = start.AddDate(0, 1, 0)
-		} else {
-			start = start.AddDate(0, 0, 1)
-		}
+		start = step(start)
 	}
 	var total int
 	if err = s.DB.QueryRowContext(ctx, "SELECT count(DISTINCT identity) FROM daily_visitors WHERE day<=?", today).Scan(&total); err != nil {

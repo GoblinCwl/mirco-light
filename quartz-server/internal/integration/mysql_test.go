@@ -323,7 +323,7 @@ func TestVisitorIdentityConcurrencyAndTimezone(t *testing.T) {
 		t.Fatal("records filter failed", err)
 	}
 	timeline, err := store.Timeline(ctx)
-	if err != nil || timeline["dimension"] != "day" || timeline["total"] != 1 {
+	if err != nil || timeline["dimension"] != "week" || timeline["total"] != 1 {
 		t.Fatal("timeline failed", err)
 	}
 	now = now.AddDate(0, 2, 0)
@@ -331,8 +331,16 @@ func TestVisitorIdentityConcurrencyAndTimezone(t *testing.T) {
 		t.Fatal(err)
 	}
 	timeline, err = store.Timeline(ctx)
-	if err != nil || timeline["dimension"] != "month" || timeline["total"] != 1 || len(timeline["points"].([]map[string]any)) != 3 {
-		t.Fatal("monthly distinct count failed", timeline, err)
+	if err != nil || timeline["dimension"] != "week" || timeline["total"] != 1 || len(timeline["points"].([]map[string]any)) != 6 {
+		t.Fatal("weekly timeline cap failed", timeline, err)
+	}
+	now = now.AddDate(0, 4, 0)
+	if _, err = store.Record(ctx, "192.0.2.2", browser, "Firefox/100"); err != nil {
+		t.Fatal(err)
+	}
+	timeline, err = store.Timeline(ctx)
+	if err != nil || timeline["dimension"] != "month" || timeline["total"] != 1 || len(timeline["points"].([]map[string]any)) != 6 {
+		t.Fatal("monthly timeline cap failed", timeline, err)
 	}
 }
 func TestRealIPDatabases(t *testing.T) {

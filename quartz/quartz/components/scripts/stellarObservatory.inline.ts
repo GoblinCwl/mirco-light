@@ -146,7 +146,7 @@ function chart(metric:Metric,history:Point[],current:Record<string,any>){
    if(history.length===1){const value=series.read(history[0].stats);if(value!==undefined){shape.dot.setAttribute('cx',String((history[0].time-start)/timeRange*600));shape.dot.setAttribute('cy',String(130-(value-seriesMin)/seriesSpan*120));shape.dot.style.display=''}}
   })
   empty.hidden=!!history.length
-  const tickLabel=(time:number)=>metric.dimension==='month'?new Date(time).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit'}):metric.dimension==='day'||timeRange>=86400000?new Date(time).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit'}):new Date(time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',...(timeRange<=120000?{second:'2-digit'} as const:{})})
+  const tickLabel=(time:number)=>metric.dimension==='month'?new Date(time).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit'}):metric.dimension==='week'||timeRange>=86400000?new Date(time).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit'}):new Date(time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',...(timeRange<=120000?{second:'2-digit'} as const:{})})
   const tickCount=metric.dimension?Math.min(2,history.length):Math.min(history.length,Math.max(2,Math.min(5,Math.floor((plot.clientWidth||320)/80))))
   const tickTimes=Array.from({length:tickCount},(_,i)=>tickCount===1?history[0].time:metric.dimension?history[i===0?0:history.length-1].time:history[Math.round(i*(history.length-1)/(tickCount-1))].time)
   ticks.style.justifyContent=tickCount===1?'center':''
@@ -205,12 +205,12 @@ document.addEventListener('nav',()=>{
   prepareLogin()
  }
  let data:Snapshot|undefined,authenticated=false,observationStartedAt:number|undefined,identityRevision=0
- let visitorData:{dimension:'day'|'month';points:{period:string;count:number}[];total:number}|undefined,visitorError=false,visitorTimer:ReturnType<typeof setTimeout>|undefined
+ let visitorData:{dimension:'week'|'month';points:{period:string;count:number}[];total:number}|undefined,visitorError=false,visitorTimer:ReturnType<typeof setTimeout>|undefined
  const drawVisitorTrend=()=>{
   const plots=content.querySelector<HTMLElement>('.observatory-charts');if(!plots||!content.hasAttribute('data-observatory-live'))return
-  const dimension=visitorData?.dimension||'day',history:Point[]=(visitorData?.points||[]).map(point=>({time:Date.parse(point.period+(dimension==='month'?'-01':'')+'T00:00:00+08:00'),stats:{count:point.count,period:point.period}}))
-  const metric:Metric={id:'visitors',title:'访问人数',unit:'人',dimension,series:[{label:dimension==='month'?'月访客':'日访客',read:s=>s.count}]}
-  const description=visitorData?`按${dimension==='month'?'月':'日'}去重统计${dimension==='day'?' · 历史不足 30 天':''}`:'正在读取彗星来访数据'
+  const dimension=visitorData?.dimension||'week',history:Point[]=(visitorData?.points||[]).map(point=>({time:Date.parse(point.period+(dimension==='month'?'-01':'')+'T00:00:00+08:00'),stats:{count:point.count,period:point.period}}))
+  const metric:Metric={id:'visitors',title:'访问人数',unit:'人',dimension,series:[{label:dimension==='month'?'月访客':'周访客',read:s=>s.count}]}
+  const description=visitorData?`按${dimension==='month'?'月':'周'}去重 · 最近最多 6 ${dimension==='month'?'个月':'周'}`:'正在读取彗星来访数据'
   let card=plots.querySelector<HTMLElement>('[data-metric="visitors"]')
   const key=JSON.stringify([visitorData,visitorError])
   if(card?.dataset.visitorSignature===key)return
