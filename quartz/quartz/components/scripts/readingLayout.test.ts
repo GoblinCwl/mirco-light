@@ -55,3 +55,13 @@ test('short latest entries and later long prose never trade chronological positi
   assert.deepEqual(bands.flatMap(visualOrder),items.map((_,i)=>i),`count=${length}, long=${longest}`)
  }
 })
+
+test('a dominant opening gets the largest available slot at its chronological position',()=>{
+ for(const longest of [0,1]){
+  const blocks=Array.from({length:5},(_,i)=>({title:'标题',opening:'文'.repeat(i===longest?600:12)}))
+  const cells=readingBands(blocks)[0].cells!
+  assert.ok(cells[longest].width*cells[longest].height>=4)
+  blocks[longest].opening='文'.repeat(2000)
+  assert.deepEqual(readingBands(blocks)[0].cells?.map(c=>[c.width,c.height]),cells.map(c=>[c.width,c.height]))
+ }
+})

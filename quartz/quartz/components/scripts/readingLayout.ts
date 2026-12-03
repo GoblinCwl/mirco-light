@@ -12,15 +12,29 @@ export function readingBands(blocks:ReadingBlock[]):ReadingBand[]{
   [[0,0,2,2],[2,0,4,1],[2,1,2,2],[4,1,2,2],[0,2,2,1],[0,3,6,1]],
   [[0,0,3,1],[3,0,3,2],[0,1,3,2],[3,2,3,1],[0,3,4,1],[4,3,2,1]],
  ]
+ const previewWeights=blocks.map(block=>70+Math.min(28*18,units(block.opening)))
  let previous=-1
- const result:ReadingBand[]=[],weight=(index:number)=>70+units(blocks[index].title)*1.6+units(blocks[index].opening)
+ const result:ReadingBand[]=[],weight=(index:number)=>previewWeights[index]
  for(let i=0;i<blocks.length;){
   if(blocks.length-i>=5){
-   let hash=2166136261
-   for(const char of blocks[i].title+blocks[i].opening.slice(0,80))hash=Math.imul(hash^char.charCodeAt(0),16777619)
-   let choice=(hash>>>0)%mosaics.length
-   if(choice===previous)choice=(choice+1)%mosaics.length
-   if(mosaics[choice].length>blocks.length-i)choice=choice%2
+   let choice=0, bestFit=Infinity
+   // Compare the share of preview text with the share of grid area, in reading order.
+   // Rotate equally suitable templates so similar excerpts keep the original rhythm.
+   for(let offset=1;offset<=mosaics.length;offset++){
+    const candidate=(previous+offset)%mosaics.length, slots=mosaics[candidate]
+    if(slots.length>blocks.length-i)continue
+    const areas=slots.map(([, ,width,height])=>width*height)
+    const totalArea=areas.reduce((sum,area)=>sum+area,0)
+    const weights=previewWeights.slice(i,i+slots.length)
+    const totalWeight=weights.reduce((sum,value)=>sum+value,0)
+    const mean=totalWeight/weights.length
+    const spread=Math.max(...weights)-Math.min(...weights)
+    const fit=spread<1?0:areas.reduce((sum,area,j)=>{
+     const difference=area/totalArea*slots.length-weights[j]/mean
+     return sum+difference*difference
+    },0)/slots.length
+    if(fit<bestFit){bestFit=fit;choice=candidate}
+   }
    previous=choice
    const shape=mosaics[choice],indices=shape.map((_,offset)=>i+offset)
    // Visual order must match the API/DOM order, including on wide mosaics.
