@@ -58,7 +58,7 @@ ul.toc-content.overflow {
   overflow-x:hidden;
   overflow-y:auto;
   scrollbar-gutter:stable;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--lightgray) transparent;
   list-style: none;

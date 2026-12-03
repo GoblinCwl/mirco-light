@@ -1291,7 +1291,7 @@ export async function renderSandboxVideo(context: VideoRendererContext) {
   playerElement.addEventListener(
     "wheel",
     (event) => {
-      if (event.ctrlKey || !event.deltaY) return
+      if (video.paused || video.ended || event.ctrlKey || !event.deltaY) return
       const target = event.target instanceof Element ? event.target : undefined
       if (
         target?.closest(

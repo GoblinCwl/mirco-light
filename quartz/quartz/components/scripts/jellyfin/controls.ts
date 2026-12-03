@@ -401,6 +401,7 @@ export function mountControls(
     "wheel",
     (event) => {
       if (
+        video.paused || video.ended ||
         event.ctrlKey ||
         !event.deltaY ||
         (event.target instanceof Element &&
