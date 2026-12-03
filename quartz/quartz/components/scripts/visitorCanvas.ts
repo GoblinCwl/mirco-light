@@ -5,7 +5,7 @@ export type CometBody = {
   rx: number; ry: number; cosTilt: number; sinTilt: number; offsetX: number; offsetY: number
   x: number; y: number; scale: number; trail: Float64Array
 }
-const colors = ['#75aabd', '#a58abc', '#80ad9c', '#bea06b', '#839fbe']
+const colors = ['#638fa8', '#9984aa', '#699d91', '#ae905c', '#758faf']
 export function visitorCanvasBodies(data: VisitorSkyData, width: number, height: number, ownId?: string) {
   const times = data.meteors.map(m => Date.parse(m.arrivedOn)).filter(Number.isFinite)
   const earliest = Math.min(...times), latest = Math.max(...times)
@@ -74,23 +74,33 @@ export function createVisitorCanvas(options: {
     const key = `${body.radius}:${body.color}:${body.own}`
     let sprite = sprites.get(key)
     if (sprite) return sprite
-    const extent = body.radius * (body.own ? 2.35 : 4) + 2, image = document.createElement('canvas')
+    const radius = body.radius * (body.own ? .96 : .83)
+    const extent = radius * 2.1 + 1, image = document.createElement('canvas')
     image.width = image.height = Math.ceil(extent * 2 * ratio)
     const paint = image.getContext('2d')!
     paint.setTransform(ratio, 0, 0, ratio, image.width / 2, image.height / 2)
-    const halo = paint.createRadialGradient(0, 0, 0, 0, 0, body.radius * (body.own ? 2.35 : 4))
-    const rgb = body.color.slice(1).match(/../g)!.map(value => parseInt(value, 16)).join(',')
-    halo.addColorStop(0, `rgba(245,253,255,${body.own ? .72 : .6})`)
-    halo.addColorStop(.3, `rgba(${rgb},${body.own ? .28 : .35})`)
-    halo.addColorStop(.7, `rgba(${rgb},${body.own ? .06 : .1})`)
-    halo.addColorStop(1, `rgba(${rgb},0)`)
-    paint.fillStyle = halo; paint.beginPath(); paint.arc(0, 0, body.radius * (body.own ? 2.35 : 4), 0, Math.PI * 2); paint.fill()
-    paint.fillStyle = body.color; paint.beginPath(); paint.arc(0, 0, body.radius, 0, Math.PI * 2); paint.fill()
-    paint.globalAlpha = .98; paint.fillStyle = '#f4faff'; paint.beginPath(); paint.arc(0, 0, body.radius * (body.own ? .5 : .43), 0, Math.PI * 2); paint.fill()
+    const halo = paint.createRadialGradient(0, 0, 0, 0, 0, radius * 2.1)
+    halo.addColorStop(0, body.color + (body.own ? '55' : '36'))
+    halo.addColorStop(1, body.color + '00')
+    paint.fillStyle = halo
+    paint.fillRect(-extent, -extent, extent * 2, extent * 2)
+
+    const core = paint.createLinearGradient(0, -radius, 0, radius)
+    core.addColorStop(0, body.own ? '#ffe3a5' : '#e5f0f5')
+    core.addColorStop(.52, body.own ? '#e9bc6c' : body.color)
+    core.addColorStop(1, body.own ? '#b7813b' : body.color)
+    paint.fillStyle = core
+    const spread = radius * .76, inset = radius * .19
+    paint.beginPath()
+    paint.moveTo(0, -radius)
+    paint.quadraticCurveTo(inset, -inset, spread, 0)
+    paint.quadraticCurveTo(inset, inset, 0, radius)
+    paint.quadraticCurveTo(-inset, inset, -spread, 0)
+    paint.quadraticCurveTo(-inset, -inset, 0, -radius)
+    paint.fill()
     sprite = { image, extent: image.width / ratio / 2 }; sprites.set(key, sprite); return sprite
   })
   let frame = 0, disposed = false, painted = false, lastPaint = -Infinity
-  const born = performance.now()
   let pointer: { x: number; y: number } | undefined
   const refreshTooltip = () => {
     const body = pointer && hitVisitorComet(bodies, pointer.x, pointer.y)
@@ -116,33 +126,34 @@ export function createVisitorCanvas(options: {
       lastPaint = now; painted = true
       const elapsed = reducedMotion ? 0 : (now - epoch) / 1000
       context.clearRect(0, 0, width, height)
-      context.lineCap = 'round'
       for (let index = 0; index < bodies.length; index++) {
         const body = bodies[index], front = updateVisitorComet(body, elapsed, sparse, width, height)
-        // Match the actual SVG stylesheet: ordinary comets .8, owner's comet 1.
-        const opacity = body.own ? 1 : .8
-        context.shadowColor = body.own ? '#83d9ff' : 'transparent'; context.shadowBlur = body.own ? 6 * ratio : 0
-        for (let i = 0; i < body.trail.length / 2 - 1; i++) {
-          const length = body.own ? 15 : 8
-          context.globalAlpha = opacity * (sparse * .2 + front ** 3 * (.65 - sparse * .2)) * (1 - i / length) ** 1.4
-          context.strokeStyle = body.own && i % 2 ? '#e5c274' : body.color
-          context.lineWidth = Math.max(.35, body.radius * body.scale * .55 * (1 - i / length))
-          context.beginPath(); context.moveTo(body.trail[(i + 1) * 2], body.trail[(i + 1) * 2 + 1]); context.lineTo(body.trail[i * 2], body.trail[i * 2 + 1]); context.stroke()
+        const { trail } = body
+        const last = trail.length - 2
+        const tailWidth = body.radius * body.scale * (body.own ? .32 : .25)
+        context.globalAlpha = (body.own ? .78 : .63) * (.32 + front * .68)
+        context.fillStyle = body.color
+        context.beginPath()
+        context.moveTo(trail[last], trail[last + 1])
+        // Trace both sides of the orbit samples as a single tapering ribbon.
+        for (const side of [-1, 1]) {
+          const first = side < 0 ? last - 2 : 0
+          const end = side < 0 ? -2 : last
+          for (let i = first; i !== end; i += side * 2) {
+            const previous = Math.max(0, i - 2), next = i + 2
+            const dx = trail[next] - trail[previous], dy = trail[next + 1] - trail[previous + 1]
+            const offset = side * tailWidth * (1 - i / last) ** 1.65 / (Math.hypot(dx, dy) || 1)
+            context.lineTo(trail[i] - dy * offset, trail[i + 1] + dx * offset)
+          }
         }
-        context.globalAlpha = opacity
+        context.closePath()
+        context.fill()
+
+        context.globalAlpha = body.own ? 1 : .68 + front * .25
         const head = heads[index], extent = head.extent * body.scale
         context.drawImage(head.image, body.x - extent, body.y - extent, extent * 2, extent * 2)
-        if (body.own) {
-          context.save(); context.translate(body.x, body.y); context.scale(body.scale, body.scale)
-          context.rotate(reducedMotion ? 0 : (now - born) / 9000 * Math.PI * 2)
-          context.strokeStyle = '#e5c274'; context.lineWidth = .9
-          for (const [angle, alpha] of [[35, 1], [-35, .72]]) {
-            context.globalAlpha = alpha; context.beginPath(); context.ellipse(0, 0, body.radius * 2.35, body.radius * .58, angle * Math.PI / 180, 0, Math.PI * 2); context.stroke()
-          }
-          context.restore()
-        }
       }
-      context.globalAlpha = 1; context.shadowBlur = 0
+      context.globalAlpha = 1
       refreshTooltip()
     }
     if (!reducedMotion) frame = requestAnimationFrame(paint)
