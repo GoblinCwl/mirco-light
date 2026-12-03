@@ -479,3 +479,27 @@ body.drive-web-fullscreen-host{inset:0!important;touch-action:manipulation;}
     .share-home { margin-bottom:1.1rem;padding-bottom:1.15rem; }
   }
 }
+
+.drive-page.article-video-preview {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0;
+  margin-block: 1rem;
+
+  [data-drive-preview] { min-height: 0; }
+  &[data-drive-loading] [data-drive-preview] { aspect-ratio: 16 / 9; }
+  [data-drive-page-loading] { position: absolute; inset: 0; width: auto; height: auto; transform: none; }
+}
+
+.article-video-placeholder {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  background: var(--moreLight);
+}
+@media (scripting: none) {
+  .article-video-placeholder { display: none; }
+}

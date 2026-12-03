@@ -1,3 +1,4 @@
+import { mountArticleVideos } from './driveHoverFile'
 import {parseShareMetadata} from '../../util/shareMetadata.mjs'
 import {homeIcons} from '../../home/icons'
 import {showSiteNotFound} from "./siteError"
@@ -30,6 +31,8 @@ import { renderDriveMetadata } from "./driveMetadata"
 import { DriveEntry, driveEntryHref, driveShareName, driveShareProtected, driveShareMedia, fetchDriveEntries } from "./driveEntries"
 import { fileIcon, fileIconForName, node } from "./driveUi"
 
+document.addEventListener("decryptComplete", mountArticleVideos)
+document.addEventListener("nav", mountArticleVideos)
 document.addEventListener("nav", () => {
   const root = document.querySelector<HTMLElement>("[data-openlist]")
   if (!root) return

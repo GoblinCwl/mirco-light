@@ -41,7 +41,7 @@ const colors = () => {
   return { background: style.getPropertyValue("--moreLight").trim(), foreground: style.getPropertyValue("--darkgray").trim(), muted: style.getPropertyValue("--gray").trim(), accent: style.getPropertyValue("--secondary").trim(), border: style.getPropertyValue("--lightgray").trim() }
 }
 const theme = () => document.documentElement.getAttribute("saved-theme") || "light"
-export function setupDrivePreview(body: HTMLElement, lifecycle: AbortSignal, options: { chooser?: HTMLElement; hover?: boolean; source?: {text:string} } = {}) {
+export function setupDrivePreview(body: HTMLElement, lifecycle: AbortSignal, options: { chooser?: HTMLElement; hover?: boolean; source?: {text:string}; articleVideoFallback?: () => void } = {}) {
   const chooser = options.chooser || document.querySelector<HTMLElement>("[data-drive-preview-selector]")!
   const select = chooser.querySelector<HTMLSelectElement>("select")!
   const encodingLabel = node("label", "文本编码", "drive-preview-encoding"), encoding = node("select")
@@ -75,7 +75,7 @@ export function setupDrivePreview(body: HTMLElement, lifecycle: AbortSignal, opt
     select.replaceChildren(...choices.map(item => { const option = node("option", item.name); option.value = item.key; return option }))
     select.value = choices.some(item => item.key === requested) ? requested! : choices[0].key
     select.disabled = true; select.setAttribute("aria-busy", "true")
-    encodingLabel.hidden = true; chooser.hidden = false
+    encodingLabel.hidden = true; chooser.hidden = Boolean(options.hover)
   }
   const clear = (file?: PreviewFile) => {
     fileController?.abort(); stop(); body.setAttribute("aria-busy", "false"); chooser.hidden = true
@@ -217,6 +217,7 @@ export function setupDrivePreview(body: HTMLElement, lifecycle: AbortSignal, opt
       let retainedPlayerError = ""
       const fail = (reason: string) => {
         if (renderSignal.aborted) return
+        if (options.articleVideoFallback) { complete(); options.articleVideoFallback(); return }
         if (selected.key === "jellyfin" || access.mediaShare && selected.key === "video") {
           if (retainedPlayerError) return
           retainedPlayerError = reason; complete()
@@ -530,7 +531,7 @@ html{color-scheme:${theme()};background:var(--background)}body{margin:0;padding:
         }
         if (["markdown", "markdown_with_word_wrap", "text_editor"].includes(kind) && file.size > 32 * 1024 * 1024) throw new Error("文本文件超过在线预览大小限制")
         let related: Partial<SandboxPreview> = {}
-        if (["video", "jellyfin", "audio"].includes(kind) && !archiveParent && !(access.view === "share" && /^\/@s\/[^/]+$/.test(access.requestPath))) {
+        if (["video", "jellyfin", "audio"].includes(kind) && !options.articleVideoFallback && !archiveParent && !(access.view === "share" && /^\/@s\/[^/]+$/.test(access.requestPath))) {
           try {
             const directory = access.requestPath.slice(0, access.requestPath.lastIndexOf("/")) || "/"
             const listing = await driveRequest<{ content: PreviewFile[] | null }>("fs/list", { path: directory, password: access.password, page: 1, per_page: 0 }, { anonymous: access.view === "share" || access.view === "guest", signal: renderSignal })
@@ -566,7 +567,7 @@ html{color-scheme:${theme()};background:var(--background)}body{margin:0;padding:
         runtime(kind, {
           ...(["video", "audio", "video360"].includes(kind) ? { url: file.raw_url || direct } : {}),
           ...related,
-          autoplay: String(config[kind === "audio" ? "audio_autoplay" : "video_autoplay"]) === "true",
+          autoplay: !options.articleVideoFallback && String(config[kind === "audio" ? "audio_autoplay" : "video_autoplay"]) === "true",
           cover: access.cover ?? (file.thumb || (kind === "audio" ? String(config.audio_cover || "") : "")), mediaShare: access.mediaShare,
         })
       } catch (error) { if (!renderSignal.aborted) fail(error instanceof Error ? error.message : "预览失败") }
@@ -576,7 +577,7 @@ html{color-scheme:${theme()};background:var(--background)}body{margin:0;padding:
       void render(key)
     }
     const initial = options.hover ? null : new URL(location.href).searchParams.get("preview")
-    await render(access.mediaShare && jellyfin ? "jellyfin" : archiveDirectory !== undefined ? "archive" : available.some(item => item.key === initial) ? initial! : available[0].key)
+    await render(options.articleVideoFallback ? "video" : access.mediaShare && jellyfin ? "jellyfin" : archiveDirectory !== undefined ? "archive" : available.some(item => item.key === initial) ? initial! : available[0].key)
     } finally { finishPreparation() }
   }
   return { load, clear, prepare }

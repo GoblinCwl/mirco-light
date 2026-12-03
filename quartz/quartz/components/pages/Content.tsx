@@ -1,4 +1,5 @@
-import type { Root } from "hast"
+import type { Element, Root } from "hast"
+import { visit, SKIP } from "unist-util-visit"
 import { htmlToJsx } from "../../util/jsx"
 import { QuartzComponent, QuartzComponentConstructor, QuartzComponentProps } from "../types"
 import style from "../styles/aiSummary.scss"
@@ -50,6 +51,23 @@ const Content: QuartzComponent = ({ fileData, tree }: QuartzComponentProps) => {
       body = { ...root, children: root.children.slice(split) }
     }
   }
+  // Render a placeholder before the browser can paint native video controls.
+  visit(body, "element", (element, index, parent) => {
+    if (element.tagName === "noscript") return SKIP
+    if (element.tagName !== "video" || !parent || index === undefined) return
+    const props = element.properties
+    if (props.controls == null || props.controls === false || props.autoPlay || props.autoplay || props.loop ||
+        element.children.length || typeof props.src !== "string") return
+    try {
+      if (!["https:", "http:"].includes(new URL(props.src, "https://goblincwl.site").protocol)) return
+    } catch { return }
+    const placeholder: Element = { type: "element", tagName: "span", properties: {
+      className: ["article-video-placeholder"], dataVideoSrc: props.src, dataVideoPoster: props.poster,
+      role: "status", ariaLabel: "正在加载视频",
+    }, children: [] }
+    parent.children.splice(index, 1, placeholder, { type: "element", tagName: "noscript", properties: {}, children: [element] })
+    return SKIP
+  })
   return (
     <article class={classString} data-home-layout-pending={isHome ? "" : undefined}>
       {warning}
