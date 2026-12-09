@@ -30,6 +30,7 @@ async function processContent(
   const componentData: QuartzComponentProps = {
     ctx,
     fileData,
+    isArticlePage: true,
     externalResources,
     cfg,
     children: [],

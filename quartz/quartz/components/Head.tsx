@@ -1,6 +1,6 @@
 import { isListed } from "../util/contentVisibility"
 import { i18n } from "../i18n"
-import { FullSlug, getFileExtension, joinSegments, pathToRoot } from "../util/path"
+import { FullSlug, joinSegments, pathToRoot } from "../util/path"
 import { CSSResourceToStyleElement, JSResourceToScriptElement } from "../util/resources"
 import { googleFontHref, googleFontSubsetHref } from "../util/theme"
 import { QuartzComponent, QuartzComponentConstructor, QuartzComponentProps } from "./types"
@@ -10,6 +10,7 @@ export default (() => {
   const Head: QuartzComponent = ({
     cfg,
     fileData,
+    isArticlePage,
     externalResources,
     ctx,
   }: QuartzComponentProps) => {
@@ -17,9 +18,11 @@ export default (() => {
     const title = fileData.slug === "index" ? cfg.pageTitle :
       (fileData.frontmatter?.title ?? i18n(cfg.locale).propertyDefaults.title) + titleSuffix
     const description =
-      fileData.frontmatter?.socialDescription ??
-      fileData.frontmatter?.description ??
-      unescapeHTML(fileData.description?.trim() ?? i18n(cfg.locale).propertyDefaults.description)
+      fileData.frontmatter?.description?.trim() ||
+      (isArticlePage && !fileData.frontmatter?.passphrase && fileData.frontmatter?.ai_summary?.trim()) ||
+      (fileData.frontmatter?.passphrase ? i18n(cfg.locale).pages.encryptedContent.defaultDescription :
+        unescapeHTML(fileData.description?.trim() || i18n(cfg.locale).propertyDefaults.description))
+    const socialDescription = fileData.frontmatter?.socialDescription?.trim() || description
 
     const { css, js, additionalHead } = externalResources
 
@@ -28,9 +31,33 @@ export default (() => {
     const baseDir = ["403", "404"].includes(fileData.slug ?? "") ? path : pathToRoot(fileData.slug!)
     const iconPath = "/favicon.ico?v=profile-20261111"
 
-    // Url of current page
-    const socialUrl =
-      fileData.slug === "404" ? url.toString() : joinSegments(url.toString(), fileData.slug!)
+    const slug = fileData.slug
+    const listed = isListed(fileData, cfg)
+    const robots = !listed ? "noindex, nofollow" :
+      cfg.passProtected?.enabled && fileData.frontmatter?.passphrase ? "noindex" : undefined
+    const canonical = cfg.baseUrl && slug && listed &&
+      !["site-404", "403", "404", "observatory/index"].includes(slug)
+      ? new URL("/" + slug.replace(/(^|\/)index$/, "$1").split("/").map(encodeURIComponent).join("/"), url).href
+      : undefined
+
+    let structuredData
+    if (canonical && !robots) {
+      if (slug === "index") {
+        structuredData = { "@context": "https://schema.org", "@type": "WebSite", name: cfg.pageTitle, url: canonical }
+      } else if (isArticlePage) {
+        structuredData = {
+          "@context": "https://schema.org",
+          "@type": "BlogPosting",
+          url: canonical,
+          headline: fileData.frontmatter?.title ?? title,
+          datePublished: fileData.dates?.created.toISOString(),
+          dateModified: fileData.dates?.modified.toISOString(),
+          author: { "@type": "Person", name: "GoblinCwl", url: new URL("/about", url).href },
+        }
+      }
+    }
+
+    const socialUrl = canonical ?? (slug === "404" ? url.href : joinSegments(url.href, slug!))
 
     const usesCustomOgImage = ctx.cfg.plugins.emitters.some(
       (e) => e.name === CustomOgImagesEmitterName,
@@ -39,9 +66,13 @@ export default (() => {
 
     return (
       <head>
-        {!isListed(fileData, cfg) && <meta name="robots" content="noindex, nofollow" />}
+        {robots && <meta name="robots" content={robots} />}
         <title>{title}</title>
+        {canonical && <link rel="canonical" href={canonical} />}
         <meta charSet="utf-8" />
+        {structuredData && <script type="application/ld+json" dangerouslySetInnerHTML={{
+          __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
+        }} />}
         {cfg.theme.fontOrigin === "local" && [
           "6xK3dSBYKcSV-LCoeQqfX1RYOo3aPw.ttf",
           "6xKydSBYKcSV-LCoeQqfX1RYOo3i54rAkA.ttf",
@@ -70,9 +101,9 @@ export default (() => {
         <meta property="og:type" content="website" />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content={title} />
-        <meta name="twitter:description" content={description} />
-        <meta property="og:description" content={description} />
-        <meta property="og:image:alt" content={description} />
+        <meta name="twitter:description" content={socialDescription} />
+        <meta property="og:description" content={socialDescription} />
+        <meta property="og:image:alt" content={socialDescription} />
 
         {!usesCustomOgImage && (
           <>
@@ -81,7 +112,7 @@ export default (() => {
             <meta name="twitter:image" content={ogImageDefaultPath} />
             <meta
               property="og:image:type"
-              content={`image/${getFileExtension(ogImageDefaultPath) ?? "png"}`}
+              content="image/png"
             />
           </>
         )}

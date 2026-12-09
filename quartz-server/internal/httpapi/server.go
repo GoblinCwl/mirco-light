@@ -29,6 +29,7 @@ type Server struct {
 	starbudReads      sync.Map
 	Starbud           *starbud.Service
 	TaskRuns          *taskruns.Tracker
+	PublicDirectory   string
 	ArticleDirectory  string
 	Build             *buildcontrol.Client
 	Jellyfin          *jellyfin.Service
@@ -61,10 +62,12 @@ func (s *Server) Handler() http.Handler {
 	s.openlist(mux)
 	s.repo(mux)
 	s.video(mux)
+	mux.HandleFunc("GET /internal/project/route", s.projectRoute)
 	s.adapters(mux)
 	s.comments(mux)
 	s.jellyfin(mux)
 	mux.HandleFunc("GET /index.xml", s.rss)
+	mux.HandleFunc("GET /sitemap-works.xml", s.workSitemap)
 	mux.HandleFunc("GET /articles.xml", s.rss)
 	mux.HandleFunc("GET /friends.xml", s.friendRSS)
 	mux.HandleFunc("POST /api/starbud/chat", s.chatWithStarbud)

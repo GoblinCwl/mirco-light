@@ -1,3 +1,4 @@
+import { updateWorkMetadata, updateProjectCanonical, setProjectNoindex } from "./util"
 import {resetRepoComments,setupRepoComments} from './repoComments'
 import {repoLanguageChart} from './repoLanguageChart'
 import {PageNotFoundError,showSiteNotFound} from "./siteError"
@@ -118,7 +119,10 @@ document.addEventListener("nav", () => {
 
 async function renderRepo(root: HTMLElement, signal: AbortSignal) {
   if (signal.aborted) return
-  const route = repoRoute(new URL(location.href))
+  const url = new URL(location.href)
+  const route = repoRoute(url)
+  const viewParams = route.name ? ["commit", "page", "path", "ref", "tab"] : ["language", "sort", "page"]
+  setProjectNoindex(viewParams.some(key => Boolean(url.searchParams.get(key))))
   const commentsRoot=document.getElementById('artalk-comments');if(!route.name||commentsRoot?.dataset.repoCommentsName!==route.name)resetRepoComments()
   if (!root.dataset.repoName) {
     const known = peekRepoCatalog()?.repositories.find(repo => repo.name.toLowerCase() === route.name.toLowerCase())
@@ -154,6 +158,8 @@ async function renderRepo(root: HTMLElement, signal: AbortSignal) {
       if(route.language&&!repos.length)throw new PageNotFoundError("语言分类不存在")
       setPageModified(root.closest(".center")!, latestPageDate(repos.map(repo => repo.pushed_at)))
       showGraph()
+      updateProjectCanonical(repoHref())
+      updateWorkMetadata(document.title, "开源项目、代码与版本记录")
       const requestedSort=new URL(location.href).searchParams.get("sort")
       const order:RepoSort=requestedSort==="name"||requestedSort==="language"?requestedSort:"updated"
       root.innerHTML = repoCatalogView(data.repositories,route.language,order,Number(new URL(location.href).searchParams.get("page")))
@@ -169,7 +175,12 @@ async function renderRepo(root: HTMLElement, signal: AbortSignal) {
     const info = await read<RepoInfo>("info")
     if (signal.aborted) return
     const ref = route.ref ? info.branches.includes(route.ref) ? `refs/heads/${route.ref}` : info.tags.includes(route.ref) ? `refs/tags/${route.ref}` : route.ref : `refs/heads/${info.default_branch}`
+    const pageParams = new URLSearchParams(location.search)
+    const canonicalParams = Object.fromEntries(["commit", "page", "path", "ref", "tab"].map(key => [key, pageParams.get(key) || undefined]))
+    updateProjectCanonical(repoHref(info.name, canonicalParams))
     updateRepoHeading(info)
+    updateWorkMetadata(document.title, info.description ?? "", Object.values(canonicalParams).some(Boolean)
+      ? undefined : { "@type": "SoftwareSourceCode", name: info.name })
     void setupRepoComments(info.name,signal)
     showGraph(info.name)
     const retainedShell = root.dataset.repoName === info.name && Boolean(root.querySelector("[data-repo-content]"))

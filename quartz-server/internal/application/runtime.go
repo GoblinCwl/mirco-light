@@ -68,6 +68,7 @@ type Runtime struct {
 }
 
 func New(ctx context.Context, app *httpapi.Server, options Options) (runtime *Runtime, err error) {
+	app.PublicDirectory = options.PublicDirectory
 	root, cancel := context.WithCancel(ctx)
 	runtime = &Runtime{ctx: root, cancel: cancel, app: app, options: options, videoIndexUpdates: make(chan struct{}, 1), friendJobsWake: make(chan struct{}, 1)}
 	allocated := runtime

@@ -4,7 +4,6 @@ import { attachVideoPreview } from "./videoPreview"
 import {repoHoverContent,repoHoverAvailable} from "./repoHover"
 import { computePosition, flip, inline, shift } from "@floating-ui/dom"
 import { normalizeRelativeURLs } from "../../util/path"
-import { fetchCanonical } from "./util"
 import { driveHoverAllowed, driveHoverContent } from "./driveHover"
 import { hideHoverPanel, showHoverPanel } from "./hoverPanel"
 
@@ -128,7 +127,7 @@ async function mouseEnterHandler(
   }
 
   const request=driveHoverRequest=new AbortController()
-  const response = await fetchCanonical(targetUrl,{signal:request.signal}).catch(()=>undefined)
+  const response = await fetch(targetUrl,{signal:request.signal}).catch(()=>undefined)
   if (!response?.ok || request.signal.aborted || activeAnchor!==link) return
   const contentType=response.headers.get("Content-Type") || "text/html"
   const mime=contentType.split(";")[0].trim().toLowerCase()

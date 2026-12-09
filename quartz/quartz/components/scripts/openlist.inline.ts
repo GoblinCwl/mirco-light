@@ -1,3 +1,4 @@
+import { updateProjectCanonical, setProjectNoindex } from "./util"
 import { mountArticleVideos } from './driveHoverFile'
 import {parseShareMetadata} from '../../util/shareMetadata.mjs'
 import {homeIcons} from '../../home/icons'
@@ -703,6 +704,7 @@ document.addEventListener("nav", () => {
       currentFileSize = meta.is_dir ? undefined : meta.size
       account()
       const canonical = driveHref(view, path, share, meta.is_dir)
+      updateProjectCanonical(canonical)
       if (location.pathname !== canonical) history.replaceState(history.state, "", canonical + location.search + location.hash)
       drivePathKinds.set(drivePathKey(view, share, path), meta.is_dir)
       title(path === "/" && view === "guest" ? "Share" : path === "/" && view === "storage" ? "空间" : meta.name || path.split("/").pop() || caption)
@@ -789,6 +791,9 @@ document.addEventListener("nav", () => {
     finally { controls.forEach(input => input.disabled = false); unlockForm.querySelector("button[type=submit]")!.removeAttribute("aria-busy"); unlockForm.removeAttribute("aria-busy"); updateUnlockSubmit() }
   })
   window.addCleanup(() => { lifecycle.abort(); controller.abort(); thumbnailController.abort(); stopMedia(); previewBody.replaceChildren() })
+  if (view !== "share" || path !== "/" || driveShareProtected(share)) {
+    setProjectNoindex(path !== "/" || view === "storage" || view === "share" && driveShareProtected(share))
+  }
   setProtected(view === "share" && driveShareProtected(share))
   setModified("", reserveModified)
   if (view === "share" && path !== "/" && !breadcrumbs.hasAttribute("data-drive-breadcrumb-retained")) breadcrumbs.removeAttribute("data-drive-breadcrumb-ready")
@@ -803,6 +808,7 @@ document.addEventListener("nav", () => {
     if (lifecycle.signal.aborted) return
     const entry = entries.find(entry => entry.kind === "share" && entry.id === share)
     if (entry?.kind === "share") {
+      setProjectNoindex(path !== "/" || entry.protected)
       setProtected(entry.protected); if (entry.protected && !modifiedTime.dateTime) setModified("", true); shareRootName = entry.id
       if (path === "/" && (!entry.jellyfin || currentMedia || entry.protected && !password())) title(shareRootName)
       pathLinks()

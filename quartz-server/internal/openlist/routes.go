@@ -75,8 +75,9 @@ func ParseRoute(uri string) Route {
 }
 
 type File struct {
-	Name  string `json:"name"`
-	IsDir bool   `json:"is_dir"`
+	ProtectedShare bool   `json:"-"`
+	Name           string `json:"name"`
+	IsDir          bool   `json:"is_dir"`
 }
 type pendingList struct {
 	done  chan struct{}
@@ -167,28 +168,27 @@ func (r *Routes) fetch(ctx context.Context, parent string) ([]File, error) {
 	}
 	return files, nil
 }
-func (r *Routes) exists(ctx context.Context, target string) (bool, error) {
+func (r *Routes) exists(ctx context.Context, target string) (*File, error) {
 	if target == "/" {
-		return true, nil
+		return &File{IsDir: true}, nil
 	}
 	files, err := r.list(ctx, path.Dir(target))
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	for _, file := range files {
 		if file.Name == path.Base(target) {
-			return true, nil
+			return &file, nil
 		}
 	}
-	return false, nil
+	return nil, nil
 }
-func (r *Routes) Exists(ctx context.Context, uri string) (bool, error) {
-	route := ParseRoute(uri)
+func (r *Routes) Lookup(ctx context.Context, route Route) (*File, error) {
 	if !route.Valid {
-		return false, nil
+		return nil, nil
 	}
 	if route.Path == "/" && (route.View == "guest" || route.View == "storage") {
-		return true, nil
+		return &File{IsDir: true}, nil
 	}
 	if route.View == "storage" {
 		return r.exists(ctx, route.Path)
@@ -197,41 +197,47 @@ func (r *Routes) Exists(ctx context.Context, uri string) (bool, error) {
 		var base string
 		err := r.Adapter.DB.QueryRowContext(ctx, "SELECT base_path FROM x_users WHERE role=1 AND disabled=0 LIMIT 1").Scan(&base)
 		if err == sql.ErrNoRows {
-			return false, nil
+			return nil, nil
 		}
 		if err != nil {
-			return false, err
+			return nil, err
 		}
 		return r.exists(ctx, path.Join("/", base, route.Path))
 	}
 	entries, err := r.Adapter.Entries(ctx)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
+	protected := false
 	exists := false
 	for _, entry := range entries {
 		if entry.Kind == "share" && entry.ID == route.Share {
+			protected = entry.Protected
 			exists = true
 			break
 		}
 	}
 	if !exists {
-		return false, nil
+		return nil, nil
 	}
 	var raw, base string
 	err = r.Adapter.DB.QueryRowContext(ctx, "SELECT s.files_raw,u.base_path FROM x_sharing_dbs s JOIN x_users u ON u.id=s.creator_id WHERE s.id=?", route.Share).Scan(&raw, &base)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	var sources []string
 	if err = json.Unmarshal([]byte(raw), &sources); err != nil {
-		return false, err
+		return nil, err
 	}
 	if len(sources) == 1 {
-		return r.exists(ctx, path.Join("/", base, sources[0], route.Path))
+		file, err := r.exists(ctx, path.Join("/", base, sources[0], route.Path))
+		if file != nil {
+			file.ProtectedShare = protected
+		}
+		return file, err
 	}
 	if route.Path == "/" {
-		return true, nil
+		return &File{IsDir: true, ProtectedShare: protected}, nil
 	}
 	parts := strings.Split(strings.TrimPrefix(route.Path, "/"), "/")
 	for _, source := range sources {
@@ -240,7 +246,7 @@ func (r *Routes) Exists(ctx context.Context, uri string) (bool, error) {
 			return r.exists(ctx, path.Join(args...))
 		}
 	}
-	return false, nil
+	return nil, nil
 }
 
 var missing = regexp.MustCompile(`(?i)not found|not a (?:dir(?:ectory)?|folder)|does not exist|doesn.t exist|文件不存在|目录不存在|路径不存在`)

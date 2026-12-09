@@ -17,15 +17,15 @@ import { write } from './helpers'
 import { escapeHTML, unescapeHTML } from '../../util/escape'
 export const PortalPages: QuartzEmitterPlugin = () => {
   const pages = [
-    {slug:'reading/index',title:'视界',body:Reading(),right:[]},
+    {slug:'reading/index',title:'视界',description:'在视界浏览微光集的文章、仓库、视频与文件分享。',body:Reading(),right:[]},
     {slug:'observatory/index',title:'星枢',body:StellarObservatory(),right:[ObservatoryTools]},
-    {slug:'friends/index',title:'友链',body:Friends(),right:[FriendsApply]},
+    {slug:'friends/index',title:'友链',description:'浏览微光集的友链站点，阅读友邻最近发布的文章。',body:Friends(),right:[FriendsApply]},
   ]
   const layouts = pages.map(page => ({...sharedPageComponents,...defaultListPageLayout,beforeBody:[],afterBody:[],right:page.right,pageBody:page.body} as FullPageLayout))
   async function* emit(ctx:BuildCtx,content:ProcessedContent[],resources:StaticResources){
     for(let i=0;i<pages.length;i++){
       const page=pages[i],slug=page.slug as FullSlug,layout=layouts[i]
-      const [tree,file]=defaultProcessedContent({slug,frontmatter:{title:page.title,tags:[]}})
+      const [tree,file]=defaultProcessedContent({slug,frontmatter:{title:page.title,description:page.description,tags:[]}})
       const externalResources=pageResources('/' as RelativeURL,resources)
       const props:QuartzComponentProps={ctx,fileData:file.data,externalResources,cfg:ctx.cfg.configuration,children:[],tree,allFiles:content.map(([,page])=>page.data)}
       const html=(await renderPage(props.cfg,slug,props,layout,externalResources)).replace(/\b(href|src)="(\.{1,2}(?:\/[^\"]*)?)"/g,(_,attr,value)=>{const url=new URL(unescapeHTML(value),'https://quartz.invalid/'+page.slug.replace(/index$/,''));return `${attr}="${escapeHTML(url.pathname+url.search+url.hash)}"`})

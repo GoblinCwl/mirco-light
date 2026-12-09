@@ -2,9 +2,11 @@ package httpapi
 
 import (
 	"context"
+	"database/sql"
 	"goblincwl/quartz-server/internal/openlist"
 	"goblincwl/quartz-server/internal/settings"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -42,16 +44,53 @@ func (s *Server) openlist(mux *http.ServeMux) {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 9*time.Second)
 		defer cancel()
-		exists, err := routes.Exists(ctx, r.Header.Get("X-Drive-URI"))
+		route := openlist.ParseRoute(r.Header.Get("X-Drive-URI"))
+		file, err := routes.Lookup(ctx, route)
 		if err != nil {
 			w.WriteHeader(503)
 			return
 		}
-		if !exists {
+		if file == nil {
 			w.WriteHeader(404)
 			return
 		}
-		w.Header().Set("X-Accel-Redirect", "/_drive_page_shell")
-		w.WriteHeader(200)
+		prefix := "/Share"
+		switch route.View {
+		case "share":
+			prefix += "/分享/" + route.Share
+		case "storage":
+			prefix += "/空间"
+		default:
+			first := strings.Split(strings.TrimPrefix(route.Path, "/"), "/")[0]
+			if first == "空间" || first == "分享" || first == "访客" {
+				prefix += "/访客"
+			}
+		}
+		dest := strings.TrimSuffix(prefix+route.Path, "/")
+		if file.IsDir || route.Path == "/" {
+			dest += "/"
+		}
+		var metadata projectMetadata
+		if route.View == "share" && route.Path == "/" {
+			metadata.Title = route.Share
+			if !file.ProtectedShare {
+				var title, description string
+				err := s.DB.QueryRowContext(ctx, "SELECT title,description FROM content WHERE type='share' AND slug=? AND encrypted=0", "Share/分享/"+route.Share).Scan(&title, &description)
+				if err != nil && err != sql.ErrNoRows {
+					w.WriteHeader(http.StatusServiceUnavailable)
+					return
+				}
+				if title != "" {
+					metadata.Title = title
+				}
+				metadata.Description = description
+				if file.IsDir {
+					metadata.SchemaType = "CollectionPage"
+				} else {
+					metadata.SchemaType = "WebPage"
+				}
+			}
+		}
+		s.serveProjectPage(w, r, "Share", dest, nil, route.Path != "/" || route.View == "storage" || file.ProtectedShare, metadata)
 	})
 }

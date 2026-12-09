@@ -20,7 +20,6 @@ export function aliasPageHTML(html:string,slug:FullSlug):string {
    node.properties[key]=url.pathname+url.search+url.hash
   }
   if(node.tagName==='body')node.properties.dataContentBase=base.pathname
-  if(node.tagName==='head')node.children.push({type:'element',tagName:'link',properties:{rel:['canonical'],href:base.pathname},children:[]})
  })
  return toHtml(tree,{allowDangerousHtml:true})
 }

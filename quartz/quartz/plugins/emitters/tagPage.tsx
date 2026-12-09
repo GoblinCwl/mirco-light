@@ -75,10 +75,10 @@ export const TagPage: QuartzEmitterPlugin<Partial<FullPageLayout>> = (userOpts) 
       ]
     },
     async *emit(ctx, content, resources) {
-      yield processTagPage(ctx, "index", defaultProcessedContent({slug: "tags/index" as FullSlug, frontmatter: {title: "流光", tags: []}}), content.map(c => c[1].data), opts, resources)
+      yield processTagPage(ctx, "index", defaultProcessedContent({slug: "tags/index" as FullSlug, frontmatter: {title: "流光", description: "在流光星盘中探索微光集的标签，查看每个标签关联的作品。", tags: []}}), content.map(c => c[1].data), opts, resources)
     },
     async *partialEmit(ctx, content, resources) {
-      yield processTagPage(ctx, "index", defaultProcessedContent({slug: "tags/index" as FullSlug, frontmatter: {title: "流光", tags: []}}), content.map(c => c[1].data), opts, resources)
+      yield processTagPage(ctx, "index", defaultProcessedContent({slug: "tags/index" as FullSlug, frontmatter: {title: "流光", description: "在流光星盘中探索微光集的标签，查看每个标签关联的作品。", tags: []}}), content.map(c => c[1].data), opts, resources)
     },
   }
 }

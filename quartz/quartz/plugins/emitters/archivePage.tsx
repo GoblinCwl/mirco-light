@@ -27,7 +27,7 @@ export const ArchivePage: QuartzEmitterPlugin<Partial<FullPageLayout>> = (userOp
     const slug = "archives/index" as FullSlug
     const [tree, file] = defaultProcessedContent({
       slug,
-      frontmatter: { title: "文章归档", tags: [] },
+      frontmatter: { title: "文章归档", description: "按时间浏览微光集发布的文章与笔记。", tags: [] },
     })
     const cfg = ctx.cfg.configuration
     const externalResources = pageResources(pathToRoot(slug), resources)
