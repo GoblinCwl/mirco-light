@@ -1,3 +1,4 @@
+import { enableMarkdownPreview } from "./markdownPreviewLink"
 import {applyContentLinkPolicy} from "../../util/linkPolicy"
 import {renderRepoMermaid} from './repoMermaid'
 import {loadMarkdownRuntime,runtime} from "./markdownRuntime"
@@ -14,7 +15,7 @@ export async function markdown(host: HTMLElement, text: string, filename: string
   for (const anchor of host.querySelectorAll<HTMLAnchorElement>("a[href]")) {
     const target = repoMarkdownLink(anchor.getAttribute("href") || "", filename, info.name, ref)
     anchor.href = target || "#"
-    anchor.dataset.noPopover = "true"
+    if (!anchor.hasAttribute("download")) enableMarkdownPreview(anchor)
     applyContentLinkPolicy(anchor)
   }
   const ids = new Map<string, number>()

@@ -205,7 +205,7 @@ document.addEventListener("nav", () => {
     if (isNonPreviewLink(link.href, location.href)) return
     if (link.closest(".starbud-markdown") && (!matchMedia("(hover: hover) and (pointer: fine)").matches ||
       link.closest('.agent-chat-message[aria-live="off"]'))) return
-    const bvid = link.dataset.starbudVideoPreview
+    const bvid = link.dataset.markdownVideoPreview
     if (bvid && /^BV[0-9A-Za-z]+$/.test(bvid)) {
       if (videoAnchor === link) return
       clearActivePopover()
@@ -214,7 +214,7 @@ document.addEventListener("nav", () => {
       disposeVideo = attachVideoPreview(link, bvid, undefined, { initialHover: true })
       return
     }
-    if (videoAnchor && link.closest(".starbud-markdown")) resetVideo()
+    if (videoAnchor) resetVideo()
     dismissal.cancel()
     clearTimeout(driveHoverTimer)
     driveHoverTimer=setTimeout(()=>{

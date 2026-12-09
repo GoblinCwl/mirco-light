@@ -1,7 +1,6 @@
 import { applyContentLinkPolicy } from "../../util/linkPolicy"
 import { splitChineseAutolinks } from "../../util/markdownAutolinks"
-import { isNonPreviewLink } from "../../util/previewPolicy"
-import { projectReference } from "../../util/projectReference"
+import { enableMarkdownPreview } from "./markdownPreviewLink"
 import { loadMarkdownRuntime, runtime } from "./markdownRuntime"
 
 const tags = [
@@ -80,14 +79,7 @@ export function renderStarbudMarkdown(host: HTMLElement, text: string, updated?:
       }
       if (!href.startsWith("#")) anchor.href = url.href
       applyContentLinkPolicy(anchor)
-      if (href.startsWith("#") || isNonPreviewLink(url.href, location.href)) continue
-      const project = projectReference(url.href, location.origin)
-      anchor.classList.add("internal")
-      if (project?.slug.startsWith("Repo/")) anchor.dataset.repoHover = "true"
-      if (project?.slug.startsWith("Video/")) {
-        anchor.dataset.starbudVideoPreview = project.slug.slice("Video/".length)
-        anchor.dataset.noPopover = "true"
-      }
+      enableMarkdownPreview(anchor)
     }
     syncMarkdown(host, fragment)
     host.classList.remove("is-plain")
