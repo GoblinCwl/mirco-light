@@ -62,12 +62,10 @@
 }
 
 .recent-notes .recent-li .desc > h3 > a {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  display: block;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .recent-content-icon { display:inline-flex; width:.8rem; height:.8rem; margin-right:.3rem; vertical-align:-.08rem; color:var(--secondary); svg { width:100%; height:100%; } }

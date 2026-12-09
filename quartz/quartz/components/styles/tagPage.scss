@@ -36,12 +36,12 @@ body:has(.tag-index-page) .page > #quartz-body {
   .tag-nebula-labels {list-style:none;margin:0;padding:0;}
   .tag-nebula-entry {position:absolute;left:0;top:0;display:flex;align-items:center;justify-content:center;scroll-margin-block:6rem;pointer-events:none;transition:opacity .3s ease;
   }
-  .tag-cluster-label {position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;width:max-content;max-width:148px;flex-shrink:0;box-sizing:border-box;padding:0;border:1px solid rgba(var(--cluster-rgb),.38);border-radius:7px;background:color-mix(in srgb,var(--light) 87%,transparent);box-shadow:0 2px 10px color-mix(in srgb,var(--dark) 8%,transparent),inset 0 1px 0 rgba(var(--cluster-rgb),.1);pointer-events:auto;transition:opacity .12s ease,transform .25s ease,border-color .25s ease,box-shadow .25s ease,background-color .25s ease;}
+  .tag-cluster-label {position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;width:max-content;flex-shrink:0;box-sizing:border-box;padding:0;border:1px solid rgba(var(--cluster-rgb),.38);border-radius:7px;background:color-mix(in srgb,var(--light) 87%,transparent);box-shadow:0 2px 10px color-mix(in srgb,var(--dark) 8%,transparent),inset 0 1px 0 rgba(var(--cluster-rgb),.1);pointer-events:auto;transition:opacity .12s ease,transform .25s ease,border-color .25s ease,box-shadow .25s ease,background-color .25s ease;}
   .tag-cluster-label[data-project-open] {opacity:0;pointer-events:none;}
   .tag-index-link {display:flex;align-items:center;justify-content:center;gap:.45rem;min-width:0;padding:.32rem .58rem;background:transparent;color:var(--dark);text-decoration:none;
     &:hover,&:focus-visible{background:transparent;text-decoration:none;color:var(--dark);}
   }
-  .tag-index-name {display:block;overflow-wrap:anywhere;font:500 clamp(.84rem,1.7cqi,1rem)/1.4 var(--bodyFont);text-align:center;}
+  .tag-index-name {display:block;white-space:nowrap;font:500 clamp(.84rem,1.7cqi,1rem)/1.4 var(--bodyFont);text-align:center;}
   .tag-cluster-count {flex:none;display:grid;place-items:center;min-width:.9rem;padding-left:.45rem;border-left:1px solid rgba(var(--cluster-rgb),.3);color:var(--darkgray);font:500 .72rem/1.4 var(--bodyFont);font-variant-numeric:tabular-nums;}
   .tag-nebula-entry:is(.is-hovered,:focus-within) .tag-cluster-label {transform:scale(1.025);border-color:rgba(var(--cluster-rgb),.8);background:color-mix(in srgb,var(--light) 95%,transparent);box-shadow:0 0 13px rgba(var(--cluster-rgb),.2),inset 0 0 8px rgba(var(--cluster-rgb),.05);}
   .tag-nebula-entry.is-located .tag-cluster-label {transition-property:opacity,transform;background-color:color-mix(in srgb,rgb(var(--cluster-rgb)) 38%,var(--light));}
@@ -75,9 +75,9 @@ body:has(.tag-index-page) .page > #quartz-body {
         black calc(100% - .85rem), var(--tag-bottom-edge, black));
     }
   }
-  .tag-navigation-list {list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-content:flex-start;gap:.35rem .25rem;>li{flex:0 1 auto;max-width:100%;min-width:0;&[hidden]{display:none;}}}
+  .tag-navigation-list {list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-content:flex-start;gap:.35rem .25rem;>li{flex:none;&[hidden]{display:none;}}}
   .tag-navigation-link {display:flex;align-items:center;gap:.2rem;min-width:0;max-width:100%;box-sizing:border-box;padding:.26rem .35rem;border:1px solid rgba(var(--cluster-rgb),.34);border-radius:5px;background:rgba(var(--cluster-rgb),.045);text-decoration:none;transition:border-color .2s ease,background-color .2s ease;}
-  .tag-navigation-name {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 .8rem/1.45 var(--bodyFont);color:rgb(var(--cluster-rgb));}
+  .tag-navigation-name {white-space:nowrap;font:500 .8rem/1.45 var(--bodyFont);color:rgb(var(--cluster-rgb));}
   .tag-navigation-count {flex:none;padding-left:.2rem;border-left:1px solid rgba(var(--cluster-rgb),.28);color:rgb(var(--cluster-rgb));font:.74rem/1.45 var(--bodyFont);font-variant-numeric:tabular-nums;}
   .tag-navigation-link:is(:hover,:focus-visible){border-color:rgba(var(--cluster-rgb),.8);background:rgba(var(--cluster-rgb),.1);}
   .tag-navigation-link.is-located{transition:none;background:rgba(var(--cluster-rgb),.25);}
