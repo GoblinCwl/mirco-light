@@ -5,8 +5,10 @@ export function repoLanguageChart(raw:Record<string,number>){
  const total=entries.reduce((sum,[,bytes])=>sum+bytes,0)
  if(!total)return '<p class="repo-language-caption">暂无语言统计</p>'
  const segments=entries.map(([name,bytes])=>({name,percent:bytes/total*100,color:colors[name]||'#8796a8'}))
- return `<div class="repo-language-bar" role="group" aria-label="默认分支语言占比">${segments.map(({name,percent,color})=>{
-  const label=`${e(name)} ${percent.toFixed(1)}%`
+ const leading=segments[0]
+ const percentage=(percent:number)=>percent===100?'100%':`${percent.toFixed(1)}%`
+ return `<span class="repo-language-summary">${e(leading.name)} ${percentage(leading.percent)}</span><div class="repo-language-bar" role="group" aria-label="默认分支语言占比">${segments.map(({name,percent,color})=>{
+  const label=`${e(name)} ${percentage(percent)}`
   return `<span class="repo-language-segment" tabindex="0" role="img" aria-label="${label}" style="width:${percent}%;--language-color:${color}"><span class="repo-language-value" aria-hidden="true">${label}</span></span>`
  }).join('')}</div>`
 }

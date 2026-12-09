@@ -197,6 +197,13 @@ body[data-slug^="Repo/"] {
 .repo-markdown .repo-diagram-error {display:block;margin-top:.6rem;color:var(--gray);font-size:.75rem;white-space:normal;}
 
 .repo-aside {
+ .repo-sidebar-group:has([data-repo-languages]) {
+   display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;row-gap:.6rem;
+   .repo-sidebar-group-heading {margin:0;}
+   [data-repo-languages] {display:contents;}
+   .repo-language-bar,.repo-language-caption {grid-column:1/-1;}
+ }
+ .repo-language-summary {text-align:end;color:var(--darkgray);font:.75rem/1.35rem var(--bodyFont);}
  .repo-language-bar {
    position:relative; display:flex; height:1.3rem; align-items:stretch;
    .repo-language-segment {
@@ -207,7 +214,7 @@ body[data-slug^="Repo/"] {
      &:only-child::before {border-radius:4px;}
    }
    .repo-language-value {
-     display:none;position:absolute;inset-inline-end:0;bottom:100%;margin-bottom:.6rem;
+     display:none;position:absolute;inset-inline-end:0;top:100%;z-index:1;padding:0 .4rem;border-radius:4px;background:var(--moreLight);
      font:.75rem/1.35rem var(--bodyFont);color:var(--darkgray);pointer-events:none;
    }
    &:has(.repo-language-segment:focus-visible) .repo-language-segment:not(:focus-visible)::before {opacity:.45;}
