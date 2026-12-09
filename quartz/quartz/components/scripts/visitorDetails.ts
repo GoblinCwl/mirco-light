@@ -1,3 +1,5 @@
+import { visitorRegionLabel, visitorRegionQuery } from "./visitorRegion"
+import { visitorRecordIcon } from "./visitorCanvas"
 import {visitorDistribution} from './visitorDistribution'
 import { visitorHeaders, ownMeteorId } from "./visitorIdentity"
 import { createInfiniteScroll } from "./infiniteScroll"
@@ -46,7 +48,7 @@ export function setupVisitorDetails() {
   const search = document.createElement("button")
   search.type = "submit"; search.textContent = "查询"
   form.append(region, dateField, search)
-  const rangeNote=node("p","来访记录仅显示最近 7 天，地区统计保留历史数据。","visitor-details-caption")
+  const rangeNote=node("p","＊ 表示国家。来访记录仅显示最近 7 天，地区统计保留历史数据。","visitor-details-caption")
   const results = node("div", "", "visitor-details-results")
   results.setAttribute("aria-live", "polite")
   const pagination = node("div", "", "infinite-scroll-trigger")
@@ -62,11 +64,12 @@ export function setupVisitorDetails() {
   const seen = new Set<string>()
   let page = 0, hasMore = false, queryRegion = "", queryDay = ""
   const paging = createInfiniteScroll(pagination, () => load(true), { root: body, signal: lifecycle.signal })
+  let rankingObserver: ResizeObserver | undefined
   let request: AbortController | undefined
   const load = async (append = false) => {
     paging.setEnabled(false)
     retry.hidden = true
-    if (!append) { page = 0; seen.clear(); body.scrollTop = 0 }
+    if (!append) { rankingObserver?.disconnect(); page = 0; seen.clear(); body.scrollTop = 0 }
     request?.abort()
     const pending = request = new AbortController()
     results.setAttribute("aria-busy", "true")
@@ -89,18 +92,49 @@ export function setupVisitorDetails() {
       if (!append) {
         chart.replaceChildren(node("strong", "来访星系", "visitor-distribution-title"))
         const distribution = visitorDistribution(data.distribution)
-        distribution.forEach((item, index) => {
-          const row = node("div", "", "visitor-distribution-row")
-          const track = node("span", "", "visitor-distribution-track")
-          const bar = node("span")
-          bar.style.width = `${item.percent}%`
-          track.append(bar)
-          row.style.setProperty("--distribution-color", ["#75aabd", "#a58abc", "#80ad9c", "#bea06b", "#839fbe", "#b18fa1", "#88939d"][index])
-          const share = Math.round(item.percent*10)/10
-          row.title = `${item.region} · ${item.count} 位 · ${share}%`
-          row.append(node("span", item.region, "visitor-distribution-label"), track, node("span", `${item.count} 人 · ${share}%`, "visitor-distribution-value"))
-          chart.append(row)
-        })
+        if (distribution.length) {
+          const layout = node("div", "", "visitor-region-layout")
+          const ring = node("div", "", "visitor-region-ring")
+          const total = distribution.reduce((sum, item) => sum + item.count, 0)
+          ring.append(node("strong", total.toLocaleString()), node("small", "颗彗星"))
+          const ranking = node("div", "", "visitor-region-ranking")
+          let end = 0
+          const segments = distribution.map((item, index) => {
+            const start = end
+            end += item.percent
+            return { color: `oklch(var(--region-lightness) var(--region-chroma) ${(235 + index * 137.508) % 360})`, range: `${start}% ${end}%` }
+          })
+          const highlight = (active: number) => {
+            const stops = segments.map(({ color, range }, index) => {
+              const fill = active < 0 || active === index ? color : `color-mix(in srgb, ${color} 35%, var(--light))`
+              return `${fill} ${range}`
+            })
+            ring.style.setProperty("--region-segments", stops.length === 1 ? segments[0].color : `conic-gradient(${stops.join(", ")})`)
+            Array.from(ranking.children).forEach((row, index) => row.classList.toggle("is-active", index === active))
+          }
+          distribution.forEach((item, index) => {
+            const row = document.createElement("button")
+            row.type = "button"
+            row.style.setProperty("--region-color", segments[index].color)
+            row.append(node("span", visitorRegionLabel(item.region)), node("span", `${item.count} 颗`), node("span", `${item.percent.toFixed(1)}%`))
+            row.onpointerenter = row.onfocus = row.onclick = () => highlight(index)
+            ranking.append(row)
+          })
+          const restoreFocus = () => highlight(Array.from(ranking.children).indexOf(document.activeElement!))
+          ranking.onpointerleave = restoreFocus
+          ranking.addEventListener("focusout", () => queueMicrotask(restoreFocus))
+          highlight(-1)
+          layout.append(ring, ranking)
+          chart.append(layout)
+          const updateEdges = () => {
+            ranking.toggleAttribute("data-fade-top", ranking.scrollTop > 1)
+            ranking.toggleAttribute("data-fade-bottom", ranking.scrollHeight - ranking.clientHeight - ranking.scrollTop > 1)
+          }
+          ranking.addEventListener("scroll", updateEdges, { passive: true })
+          rankingObserver = new ResizeObserver(updateEdges)
+          rankingObserver.observe(ranking)
+          updateEdges()
+        }
         if (!distribution.length) chart.append(node("p", "暂无对应地区记录", "visitor-details-caption"))
       }
       const list = append ? results.querySelector(".visitor-records") || node("ol", "", "visitor-records") : node("ol", "", "visitor-records")
@@ -110,12 +144,9 @@ export function setupVisitorDetails() {
         const item = node("li", "", "visitor-record")
         const own = (data.meteorId ?? ownMeteorId()) === visit.id
         if (own) item.classList.add("is-own")
-        const mark = node("span", "", "visitor-record-mark")
-        mark.setAttribute("aria-hidden", "true")
-        const colors = ["#75aabd", "#a58abc", "#80ad9c", "#bea06b", "#839fbe"]
-        item.style.setProperty("--visitor-color", colors[parseInt(visit.id.slice(0, 4), 16) % colors.length])
+        const mark = visitorRecordIcon(visit, own)
         const info = node("div", "", "visitor-record-info")
-        const location = [visit.region || "未知区域", visit.city && visit.city !== visit.region ? visit.city : null].filter(Boolean).join(" · ")
+        const location = [visitorRegionLabel(visit.region), visit.city && visit.city !== visit.region ? visit.city : null].filter(Boolean).join(" · ")
         info.append(node("strong", location), node("span", own ? "你的彗星" : `星迹 ${visit.id.slice(0, 6).toUpperCase()}`, "visitor-record-code"))
         const dates = node("div", "", "visitor-record-dates")
         const lastTime = node("time", visitTime(visit.lastSeenAt, visit.lastSeenOn))
@@ -147,13 +178,13 @@ export function setupVisitorDetails() {
   }
   trigger.addEventListener("click", open)
   close.addEventListener("click", () => void closeSiteDialog(dialog))
-  dialog.addEventListener("close", () => { if(dialog.open)return;datePicker.close(); paging.setEnabled(false); request?.abort(); trigger.setAttribute("aria-expanded", "false") })
+  dialog.addEventListener("close", () => { if(dialog.open)return;rankingObserver?.disconnect();datePicker.close(); paging.setEnabled(false); request?.abort(); trigger.setAttribute("aria-expanded", "false") })
   dialog.addEventListener("click", event => {
     if (event.target !== dialog) return
     const rect = dialog.getBoundingClientRect()
     if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) void closeSiteDialog(dialog)
   })
-  form.addEventListener("submit", event => { event.preventDefault(); queryRegion = region.value.trim(); queryDay = date.value; void load() })
+  form.addEventListener("submit", event => { event.preventDefault(); queryRegion = visitorRegionQuery(region.value); queryDay = date.value; void load() })
   retry.addEventListener("click", () => void load(page > 0))
-  window.addCleanup(() => { lifecycle.abort(); request?.abort(); trigger.removeEventListener("click", open); dialog.close(); dialog.remove() })
+  window.addCleanup(() => { rankingObserver?.disconnect(); lifecycle.abort(); request?.abort(); trigger.removeEventListener("click", open); dialog.close(); dialog.remove() })
 }

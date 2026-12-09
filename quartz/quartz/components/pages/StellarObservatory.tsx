@@ -23,7 +23,7 @@ const StellarObservatory: QuartzComponent = props => <section class="stellar-obs
         ['磁盘使用','使用率（左刻度）与读写速率（右刻度）',['使用率','读取','写入']],
         ['主机温度','处理器、显卡、SSD、内存及无线网卡温度',['温度']],
         ['系统负载','最近 1、5、15 分钟的平均系统负载',['1 分钟','5 分钟','15 分钟']],
-        ['访问人数','按月去重统计，历史不足 6 个月时按周展示',['访客']],
+        ['来访彗星','按月去重统计，历史不足 6 个月时按周展示',['访客']],
       ].map(([title,description,legend],index)=><section class="observatory-chart" data-metric={['resources','network','disk','temperature','load','visitors'][index]}><header><h3>{title}</h3><strong class="observatory-skeleton">00.0</strong></header><p class="observatory-chart-description">{description}</p>{title==='磁盘使用'&&<div class="observatory-chart-scale"><span class="observatory-skeleton">使用率 0–100%</span><span class="observatory-skeleton">读写速率</span></div>}<div class="observatory-plot observatory-skeleton"/><div class="observatory-time-axis"><span class="observatory-skeleton">00:00</span><span class="observatory-skeleton">00:00</span></div><div class="observatory-legend">{(legend as string[]).map(label=><button type="button" disabled tabIndex={-1}><i/>{label}</button>)}</div></section>)}</div>
     </section>
   </div></div>

@@ -209,7 +209,7 @@ document.addEventListener('nav',()=>{
  const drawVisitorTrend=()=>{
   const plots=content.querySelector<HTMLElement>('.observatory-charts');if(!plots||!content.hasAttribute('data-observatory-live'))return
   const dimension=visitorData?.dimension||'week',history:Point[]=(visitorData?.points||[]).map(point=>({time:Date.parse(point.period+(dimension==='month'?'-01':'')+'T00:00:00+08:00'),stats:{count:point.count,period:point.period}}))
-  const metric:Metric={id:'visitors',title:'访问人数',unit:'人',dimension,series:[{label:dimension==='month'?'月访客':'周访客',read:s=>s.count}]}
+  const metric:Metric={id:'visitors',title:'来访彗星',unit:'颗',dimension,series:[{label:dimension==='month'?'月访客':'周访客',read:s=>s.count}]}
   const description=visitorData?`按${dimension==='month'?'月':'周'}去重 · 最近最多 6 ${dimension==='month'?'个月':'周'}`:'正在读取彗星来访数据'
   let card=plots.querySelector<HTMLElement>('[data-metric="visitors"]')
   const key=JSON.stringify([visitorData,visitorError])
