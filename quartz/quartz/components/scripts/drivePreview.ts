@@ -44,8 +44,9 @@ const theme = () => document.documentElement.getAttribute("saved-theme") || "lig
 export function setupDrivePreview(body: HTMLElement, lifecycle: AbortSignal, options: { chooser?: HTMLElement; hover?: boolean; source?: {text:string}; articleVideoFallback?: () => void } = {}) {
   const chooser = options.chooser || document.querySelector<HTMLElement>("[data-drive-preview-selector]")!
   const select = chooser.querySelector<HTMLSelectElement>("select")!
-  const encodingLabel = node("label", "文本编码", "drive-preview-encoding"), encoding = node("select")
+  const encodingLabel = node("label", "", "drive-preview-encoding"), encoding = node("select")
   encoding.setAttribute("aria-label", "文本编码")
+  encoding.title = "文本编码"
   for (const value of driveTextEncodings) {
     const option = node("option", value.toUpperCase()); option.value = value
     option.disabled = !canDecodeDriveEncoding(value)

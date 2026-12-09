@@ -60,6 +60,18 @@ document.addEventListener('nav',()=>{
  window.addCleanup(()=>nebula?.dispose())
  let locateTimer:ReturnType<typeof setTimeout>|undefined
  window.addCleanup(()=>clearTimeout(locateTimer))
+ const navigation=sidebar?.querySelector<HTMLElement>('[data-tag-navigation]')
+ const updateFades=()=>{
+  if(!navigation)return
+  navigation.toggleAttribute('data-fade-top',navigation.scrollTop>1)
+  navigation.toggleAttribute('data-fade-bottom',navigation.scrollHeight-navigation.clientHeight-navigation.scrollTop>1)
+ }
+ if(navigation){
+  navigation.addEventListener('scroll',updateFades,{passive:true,signal:lifecycle.signal})
+  const resize=new ResizeObserver(updateFades)
+  resize.observe(navigation)
+  lifecycle.signal.addEventListener('abort',()=>resize.disconnect(),{once:true})
+ }
  const filterNavigation=()=>{
   const query=sidebar?.querySelector<HTMLInputElement>('[data-tag-navigation-search]')?.value.trim().normalize('NFKC').toLocaleLowerCase()||''
   let visible=0
@@ -69,6 +81,7 @@ document.addEventListener('nav',()=>{
    if(matches)visible++
   })
   const empty=sidebar?.querySelector<HTMLElement>('[data-tag-navigation-empty]')
+  updateFades()
   if(empty)empty.hidden=!query||visible>0||sidebar?.getAttribute('aria-busy')==='true'
  }
  sidebar?.querySelector('[data-tag-navigation-search]')?.addEventListener('input',filterNavigation,{signal:lifecycle.signal})
@@ -85,15 +98,11 @@ document.addEventListener('nav',()=>{
   const url=new URL(location.href);url.searchParams.set('tag',entry.dataset.tagName!);history.replaceState(history.state,'',url)
   for(const scope of [root,sidebar])scope?.querySelectorAll('.is-located').forEach(previous=>previous.classList.remove('is-located'))
   clearTimeout(locateTimer)
+  const link=[...sidebar?.querySelectorAll<HTMLElement>('[data-tag-locate]')??[]].find(item=>item.dataset.tagLocate===entry.dataset.tagName)
+  entry.classList.add('is-located');link?.classList.add('is-located')
+  nebula?.refresh()
   nebula?.focus(entry.dataset.tagName!,()=>{
    if(lifecycle.signal.aborted||!entry.isConnected)return
-   const link=[...sidebar?.querySelectorAll<HTMLElement>('[data-tag-locate]')??[]].find(item=>item.dataset.tagLocate===entry.dataset.tagName)
-   entry.classList.add('is-located');link?.classList.add('is-located')
-   // Restart the one-shot halo when the same tag is located again.
-   for(const animation of entry.querySelector('.tag-cluster-label')?.getAnimations?.({subtree:true})??[]){
-    if('animationName' in animation&&['tag-locate-glow','tag-locate-wave'].includes(String(animation.animationName))){animation.cancel();animation.play()}
-   }
-   nebula?.refresh()
    projectDialog?.show(entry.dataset.tagName!,indexedProjects,entry.querySelector<HTMLElement>('.tag-cluster-label')!)
    locateTimer=setTimeout(()=>{entry.classList.remove('is-located');link?.classList.remove('is-located');nebula?.refresh()},3600)
   },true)
@@ -126,7 +135,6 @@ document.addEventListener('nav',()=>{
    nebula?.dispose()
    if(renderedIndex!==html){index!.innerHTML=html;renderedIndex=html}
    nebula=stats.counts.length?setupTagNebula(root,stats):undefined
-   const navigation=sidebar?.querySelector('[data-tag-navigation]')
    if(navigation)navigation.innerHTML=renderTagNavigation(stats)
    sidebar?.setAttribute('aria-busy','false')
    filterNavigation()
@@ -140,7 +148,8 @@ document.addEventListener('nav',()=>{
   if(lifecycle.signal.aborted||!root.isConnected||refreshAgain)return
   if(renderedRevision){showPasswordToast('标签内容更新失败，请稍后重试',true);return}
   index?.replaceChildren()
-  sidebar?.querySelector('[data-tag-navigation]')?.replaceChildren()
+  navigation?.replaceChildren()
+  updateFades()
   sidebar?.setAttribute('aria-busy','false')
   let error=root.querySelector<HTMLElement>('[data-tag-error]')
   if(!error){error=node('div','','tag-content-error');error.dataset.tagError='';error.setAttribute('role','status');const retry=node('button','重试');retry.type='button';retry.onclick=()=>{root.dataset.tagLoading='';root.setAttribute('aria-busy','true');error!.hidden=true;void refresh()};error.append(node('span','标签内容暂时无法读取'),retry);root.append(error)}

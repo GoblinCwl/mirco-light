@@ -80,7 +80,7 @@
     border: 1px solid var(--lightgray); border-radius: 7px;
     background-color: var(--stellar-surface); color: var(--dark);
     box-shadow: none; line-height: 1.5;
-    &:focus, &:focus-visible { outline: 2px solid var(--secondary); outline-offset: -2px; border-color: var(--secondary); box-shadow: none; }
+    &:not(select):focus, &:focus-visible { outline: 2px solid var(--secondary); outline-offset: -2px; border-color: var(--secondary); box-shadow: none; }
     &::placeholder { color: var(--gray); }
     &:disabled { opacity: .55; }
     &[readonly] { color: var(--darkgray); background-color: var(--highlight); }
