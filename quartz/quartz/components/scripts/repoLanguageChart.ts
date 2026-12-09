@@ -5,5 +5,8 @@ export function repoLanguageChart(raw:Record<string,number>){
  const total=entries.reduce((sum,[,bytes])=>sum+bytes,0)
  if(!total)return '<p class="repo-language-caption">暂无语言统计</p>'
  const segments=entries.map(([name,bytes])=>({name,percent:bytes/total*100,color:colors[name]||'#8796a8'}))
- return `<div class="repo-language-bar" role="img" aria-label="默认分支语言占比">${segments.map(item=>`<span style="width:${item.percent}%;background:${item.color}" title="${e(item.name)} ${item.percent.toFixed(1)}%"></span>`).join('')}</div><ul class="repo-language-legend">${segments.map(item=>`<li><i style="background:${item.color}" aria-hidden="true"></i><span>${e(item.name)}</span><strong>${item.percent.toFixed(1)}%</strong></li>`).join('')}</ul>`
+ return `<div class="repo-language-bar" role="group" aria-label="默认分支语言占比">${segments.map(({name,percent,color})=>{
+  const label=`${e(name)} ${percent.toFixed(1)}%`
+  return `<span class="repo-language-segment" tabindex="0" role="img" aria-label="${label}" style="width:${percent}%;--language-color:${color}"><span class="repo-language-value" aria-hidden="true">${label}</span></span>`
+ }).join('')}</div>`
 }
