@@ -44,7 +44,6 @@ body:has(.tag-index-page) .page > #quartz-body {
   .tag-index-name {display:block;white-space:nowrap;font:500 clamp(.84rem,1.7cqi,1rem)/1.4 var(--bodyFont);text-align:center;}
   .tag-cluster-count {flex:none;display:grid;place-items:center;min-width:.9rem;padding-left:.45rem;border-left:1px solid rgba(var(--cluster-rgb),.3);color:var(--darkgray);font:500 .72rem/1.4 var(--bodyFont);font-variant-numeric:tabular-nums;}
   .tag-nebula-entry:is(.is-hovered,:focus-within) .tag-cluster-label {transform:scale(1.025);border-color:rgba(var(--cluster-rgb),.8);background:color-mix(in srgb,var(--light) 95%,transparent);box-shadow:0 0 13px rgba(var(--cluster-rgb),.2),inset 0 0 8px rgba(var(--cluster-rgb),.05);}
-  .tag-nebula-entry.is-located .tag-cluster-label {transition-property:opacity,transform;background-color:color-mix(in srgb,rgb(var(--cluster-rgb)) 38%,var(--light));}
   .tag-index-empty {padding:1.5rem 0;color:var(--tag-muted);font-size:.85rem;&[hidden]{display:none;}}
 
   a:focus-visible {outline:2px solid var(--secondary);outline-offset:3px;border-radius:3px;}
@@ -139,6 +138,10 @@ body:has(.tag-index-page) .page > #quartz-body {
   &[open]{display:flex;flex-direction:column;}
   &:focus{outline:none;}
   &::backdrop{background:rgb(0 0 0 / 24%);}
+  @media(prefers-reduced-motion:no-preference){
+    &[open]::backdrop{animation:tag-project-backdrop-in 200ms ease-out;}
+    &.is-closing::backdrop{animation:none;opacity:0;transition:opacity 190ms ease-in;}
+  }
   .tag-project-heading {
     display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex:none;
     margin:0;padding:1.15rem 1.25rem;border-bottom:1px solid var(--lightgray);
@@ -172,3 +175,5 @@ body:has(.tag-index-page) .page > #quartz-body {
 .tag-navigation-skeleton {display:flex;flex-wrap:wrap;gap:.45rem;width:100%;opacity:.65;>i {display:block;width:4rem;height:1.6rem;border-radius:5px;background:linear-gradient(100deg,var(--lightgray) 15%,var(--highlight) 45%,var(--lightgray) 75%);background-size:220% 100%;animation:tag-loading-shimmer 1.8s ease-in-out infinite;&:nth-child(3n+1){width:5.5rem;}&:nth-child(3n+2){width:3rem;}}}
 @keyframes tag-loading-shimmer {from {background-position:180% 0;} to {background-position:-40% 0;}}
 @media(prefers-reduced-motion:reduce){.tag-navigation-skeleton>i {animation:none;}}
+
+@keyframes tag-project-backdrop-in{from{opacity:0}to{opacity:1}}

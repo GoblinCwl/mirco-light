@@ -2,211 +2,140 @@ import {deepSpaceTexture} from './deepSpaceTexture'
 import {tagCameraOverview,tagCameraTarget,projectTagPoint,interpolateTagCamera,type TagCamera} from '../../util/tagCamera'
 import {bindTagOrbitDrag} from './tagOrbitDrag'
 import type {TagStats} from '../../util/tagIndex'
-import {layoutTagRiver,tagRandom,tagStarPositions,tagRiverPosition,tagClusterColors,tagStarMotion,tagFocusAngle,type ClusterBounds,type GalaxyWindow} from '../../util/tagClusters'
+import {tagRiverLanes,tagLaneOrbit,tagOrbitRadius,type TagOrbit,layoutTagRiver,tagRandom,tagStarPositions,tagRiverPosition,tagStarMotion,tagFocusAngle,type ClusterBounds,type GalaxyWindow} from '../../util/tagClusters'
 
 type Cluster = ClusterBounds & {
  entry:HTMLElement;stars:ReturnType<typeof tagStarPositions>
- spark:HTMLCanvasElement;scale:number;hover:number;screenX:number;screenY:number
+ visible?:boolean;scale:number;hover:number;screenX:number;screenY:number
 }
 const color=(rgb:number[],alpha:number)=>`rgba(${rgb.join(',')},${alpha})`
-function starTexture(rgb:number[],light:boolean) {
- const canvas=document.createElement('canvas');canvas.width=canvas.height=48
- const ctx=canvas.getContext('2d')!,core=light?color(rgb,1):'rgba(255,255,255,1)'
- const glow=ctx.createRadialGradient(24,24,0,24,24,17)
- glow.addColorStop(0,color(rgb,.6));glow.addColorStop(.3,color(rgb,.2));glow.addColorStop(1,color(rgb,0))
- ctx.fillStyle=glow;ctx.fillRect(0,0,48,48)
- // Four tapered diffraction rays give project stars a distinct silhouette.
- const rays=ctx.createRadialGradient(24,24,0,24,24,23)
- rays.addColorStop(0,core);rays.addColorStop(.14,color(rgb,1));rays.addColorStop(.6,color(rgb,.55));rays.addColorStop(1,color(rgb,0))
- ctx.fillStyle=rays;ctx.beginPath()
- ctx.moveTo(24,1);ctx.lineTo(26,22);ctx.lineTo(43,24);ctx.lineTo(26,26)
- ctx.lineTo(24,47);ctx.lineTo(22,26);ctx.lineTo(5,24);ctx.lineTo(22,22)
- ctx.closePath();ctx.fill()
- ctx.fillStyle=core;ctx.beginPath();ctx.arc(24,24,1.7,0,Math.PI*2);ctx.fill()
- return canvas
-}
+// One silhouette per work, drawn in camera space so inspection stays crisp.
+const starShape=new Path2D('M0 -1 Q.12 -.2 .83 0 Q.12 .2 0 1 Q-.12 .2 -.83 0 Q-.12 -.2 0 -1Z')
 
-type RiverFlow = {
- start:number;length:number;base:number;band:number;phase:number;spread:number
- rgb:number[];lineWidth:number;speed:number;offset:number;span:number;kind:'thread'|'fork'|'ribbon'
-}
-type RiverLayer = {texture:HTMLCanvasElement;flows:RiverFlow[]}
-function riverRadius(angle:number,path:Pick<RiverFlow,'base'|'band'|'phase'|'spread'>) {
- const {base,band,phase,spread}=path
- const shared=Math.sin(angle*2+.6)*.038+Math.cos(angle*3-.8)*.016
- const braid=Math.sin(angle*3+phase)*.052+Math.sin(angle*5-phase)*.012
- const gathering=.35+.65*(.5+.5*Math.sin(angle*2+phase))
- return Math.min(GALAXY_TEXTURE_RADIUS-2,base+band*(shared+braid+spread*gathering))
-}
-function drawRiverFlow(ctx:CanvasRenderingContext2D,flows:RiverFlow[],time:number,light:boolean) {
- const matrix=ctx.getTransform(),scale=Math.max(Math.hypot(matrix.a,matrix.b),Math.hypot(matrix.c,matrix.d))
- for(const path of flows){
-  const distance=(path.offset+time*path.speed+.035*Math.sin(time*.7+path.phase))%path.length
-  const span=path.span*(path.kind==='ribbon'?1.7:1)*(.85+.15*Math.sin(time*.8+path.phase)),head=path.start+distance,tail=Math.max(path.start,head-span)
-  const alpha=Math.min(1,distance/span,(path.length-distance)/span)
-  if(alpha<=0)continue
-  const radius=riverRadius(head,path),x=Math.cos(head)*radius,y=Math.sin(head)*radius
-  const screenX=matrix.a*x+matrix.c*y+matrix.e,screenY=matrix.b*x+matrix.d*y+matrix.f,margin=span*GALAXY_TEXTURE_RADIUS*scale+4
-  if(screenX < -margin||screenY < -margin||screenX > ctx.canvas.width+margin||screenY > ctx.canvas.height+margin)continue
-  const rgb=path.rgb.map(channel=>Math.round(channel*.72+(light?125:245)*.28))
-  const gradient=ctx.createConicGradient(tail,0,0),end=(head-tail)/(Math.PI*2)
-  gradient.addColorStop(0,color(rgb,0));gradient.addColorStop(end*.75,color(rgb,alpha*(light ? .55 : .75)))
-  gradient.addColorStop(end,color(rgb,0));gradient.addColorStop(1,color(rgb,0))
-  ctx.strokeStyle=gradient;ctx.lineWidth=Math.max(.6,path.lineWidth*(path.kind==='ribbon'?1.6:1.25));ctx.lineCap='round'
-  const stroke=(branch=0)=>{
-   ctx.beginPath()
-   for(let i=0;i<=18;i++){
-    const progress=i/18,angle=tail+(head-tail)*progress
-    const r=riverRadius(angle,path)+branch*Math.pow(1-progress,1.6),px=Math.cos(angle)*r,py=Math.sin(angle)*r
-    if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py)
-   }
-   ctx.stroke()
-  }
-  stroke()
-  if(path.kind==='fork'){
-   const width=path.band*.009*(.8+.2*Math.sin(time*.5+path.phase))
-   ctx.save();ctx.globalAlpha*=.4;ctx.lineWidth*=.6;stroke(-width);stroke(width);ctx.restore()
-  }
- }
-}
+const GALAXY_TEXTURE_RADIUS=880
+const turn=2*Math.PI
 
-const GALAXY_TEXTURE_SIZE=2048,GALAXY_TEXTURE_RADIUS=880
-function riverTexture(light:boolean,galaxy:GalaxyWindow,layer:number,flows?:RiverFlow[]) {
- const canvas=document.createElement('canvas');canvas.width=canvas.height=GALAXY_TEXTURE_SIZE
- const ctx=canvas.getContext('2d')!,random=tagRandom(73129+layer*1973),outer=GALAXY_TEXTURE_RADIUS,inner=outer*galaxy.innerRadius/galaxy.outerRadius,band=outer-inner
- const flowRandom=tagRandom(95617+layer*1249)
- const palette=light?[[67,107,183],[128,76,181],[173,72,135],[30,129,151],[167,115,49]]:[[106,161,235],[180,127,230],[222,133,185],[83,191,208],[225,178,105]]
- ctx.translate(GALAXY_TEXTURE_SIZE/2,GALAXY_TEXTURE_SIZE/2)
- // A broad, softly lit spine unifies the fine strands without a solid backdrop.
- const trace=(path:Pick<RiverFlow,'base'|'band'|'phase'|'spread'>,start:number,length:number,steps=180)=>{
-  ctx.beginPath()
-  for(let i=0;i<=steps;i++){
-   const angle=start+i/steps*length,r=riverRadius(angle,path)
-   if(i)ctx.lineTo(Math.cos(angle)*r,Math.sin(angle)*r);else ctx.moveTo(Math.cos(angle)*r,Math.sin(angle)*r)
-  }
+type Stroke={shape:Path2D;tint:string;width:number}
+type Glimmer=Stroke & {phase:number;period:number}
+type RiverLayer={distance:HTMLCanvasElement;motionPlate:HTMLCanvasElement;tracks:Stroke[];flows:Glimmer[]}
+
+// Adjacent exposures share a spine. Their separation varies along the orbit.
+function traceOrbit(shape:Path2D,orbit:TagOrbit,start:number,length:number){
+ const steps=Math.max(2,Math.ceil(length*54))
+ for(let i=0;i<=steps;i++){
+  const angle=start+length*i/steps,r=tagOrbitRadius(angle,orbit)
+  const x=Math.cos(angle)*r,y=Math.sin(angle)*r
+  if(i)shape.lineTo(x,y);else shape.moveTo(x,y)
  }
- for(let spine=0;spine<3;spine++){
-  const path={base:inner+band*(.23+spine*.22),band,phase:spine*1.36+.5+layer*.18,spread:0}
-  const tone=palette[(spine+layer)%palette.length]
-  const start=.5+spine*1.9+layer*.4,length=4.7
-  const glow=ctx.createConicGradient(start,0,0)
-  glow.addColorStop(0,color(tone,0));glow.addColorStop(.18,color(tone,light?.055:.085))
-  glow.addColorStop(.43,color(tone,light?.09:.14));glow.addColorStop(.69,color(tone,0));glow.addColorStop(1,color(tone,0))
-  ctx.strokeStyle=glow
-  for(const [width,alpha] of [[48,.3],[24,.45],[10,.7]]){
-   ctx.globalAlpha=alpha;ctx.lineWidth=width;trace(path,start,length);ctx.stroke()
-  }
-  ctx.globalAlpha=1
+}
+function drawRiverFlow(ctx:CanvasRenderingContext2D,flows:Glimmer[],time:number){
+ for(const flow of flows){
+  const age=(time/flow.period+flow.phase)%1
+  if(age>.42)continue
+  ctx.globalAlpha=.50*Math.sin(Math.PI*age/.42)**2
+  ctx.strokeStyle=flow.tint;ctx.lineWidth=flow.width;ctx.stroke(flow.shape)
  }
- const outerCoverage=new Float32Array(48)
- for(let strand=0;strand<150;strand++){
-  const radial=.12+Math.pow(random(),1.65)*.81,bundle=Math.min(4,Math.floor(radial*5)),core=1-radial,outerFade=Math.max(0,Math.min(1,(radial-.79)/.14)),feather=strand%7===0
-  const spread=(random()-.5)*(feather ? .12 : .045),phase=bundle*1.36+.5+layer*.18
-  const toneIndex=(bundle+layer+(feather?2:0))%palette.length
-  const mix=random()*.3,neighbor=palette[(toneIndex+1)%palette.length]
-  const tone=palette[toneIndex].map((channel,i)=>Math.round(channel*(1-mix)+neighbor[i]*mix))
-  const pale=strand%13===3,rgb=pale?(light?[121,143,170]:[184,209,236]):tone,base=inner+band*radial
-  const start=random()*Math.PI*2,fullLength=feather ? .28+random()*.85 : strand%4===0?4.2+random()*1.5:1.35+random()*2.5
-  const length=fullLength*(1-outerFade*.8)
-  // Keep the strand bright; short local fades soften irregular missing pieces.
-  const gradient=ctx.createConicGradient(start,0,0),end=length/(Math.PI*2)
-  const opacity=((pale?(light ? .34 : .48):(light ? .28 : .4))+random()*.07)*(feather ? .65 : 1)*(1-outerFade*.75)
-  gradient.addColorStop(0,color(rgb,0));gradient.addColorStop(end*(.035+outerFade*.07),color(rgb,opacity))
-  if(strand%4===0&&!feather){
-   const gap=.25+random()*.5,half=.025+random()*.035
-   gradient.addColorStop(end*(gap-half-.018),color(rgb,opacity))
-   gradient.addColorStop(end*(gap-half),color(rgb,0))
-   gradient.addColorStop(end*(gap+half),color(rgb,0))
-   gradient.addColorStop(end*(gap+half+.018),color(rgb,opacity))
+ ctx.globalAlpha=1
+}
+function buildRiver(light:boolean,galaxy:GalaxyWindow,layer:number):RiverLayer {
+ const random=tagRandom(73129+layer*1973),outer=GALAXY_TEXTURE_RADIUS
+ const inner=outer*galaxy.innerRadius/galaxy.outerRadius,band=outer-inner
+ const palette=light?[[76,114,153],[58,134,131],[137,100,154],[163,104,123],[169,130,80],[112,122,136]]:
+  [[145,190,238],[122,205,192],[180,153,222],[222,151,178],[230,192,141],[209,217,227]]
+ const tracks:Stroke[]=[],flows:Glimmer[]=[]
+ const distance=document.createElement('canvas')
+ distance.width=distance.height=1024
+ const sky=distance.getContext('2d')!
+ sky.scale(distance.width/(outer*2),distance.height/(outer*2));sky.translate(outer,outer)
+ const groups=new Map<string,Path2D>()
+ for(let lane=0;lane<tagRiverLanes.length;lane++){
+  const spine=tagLaneOrbit(inner,band,lane)
+  spine.base+=band*.016*(layer-1)
+  if(layer===1){
+   const shape=new Path2D();traceOrbit(shape,spine,0,turn)
+   tracks.push({shape,tint:color(palette[5],light?.22:.30),width:.8})
   }
-  gradient.addColorStop(end*(.965-outerFade*.07),color(rgb,opacity));gradient.addColorStop(end,color(rgb,0));gradient.addColorStop(1,color(rgb,0))
-  if(radial>.64){
-   for(let sector=0;sector<outerCoverage.length;sector++){
-    const angle=(sector+.5)/outerCoverage.length*Math.PI*2
-    const progress=((angle-start+Math.PI*2)%(Math.PI*2))/length
-    if(progress>0&&progress<1)outerCoverage[sector]+=opacity*Math.min(1,progress*8,(1-progress)*8)
+  // Diffuse dust follows the same arcs as the fine exposures.
+  for(let i=0;i<160;i++){
+   const a=random()*turn,r=tagOrbitRadius(a,spine)+(random()-.5)*band*.06
+   const size=band*(.028+random()*.07)
+   const rgb=palette[(lane+layer+Math.floor(random()*3))%palette.length]
+   for(let k=0;k<7;k++){
+    const theta=a+(random()-.5)*.12,radius=r+(random()-.5)*size
+    sky.fillStyle=color(rgb,.12+random()*.29)
+    sky.fillRect(radius*Math.cos(theta),radius*Math.sin(theta),.65,.65)
    }
   }
-  const lineWidth=pale ? .6+random()*.35 : (.35+random()*(strand%11===0?1.65:.8))*(.65+core*.65)
-  ctx.strokeStyle=gradient;ctx.lineWidth=lineWidth
-  const path:RiverFlow={start,length,base,band,phase,spread,rgb,lineWidth,kind:strand%12===0?'fork':strand%9===0?'ribbon':'thread',speed:.12+flowRandom()*.09,offset:flowRandom()*length,span:.05+flowRandom()*.05}
-  if(strand%7===0&&!feather)flows?.push({...path,speed:.035+flowRandom()*.025,span:.09+flowRandom()*.09})
-  ctx.beginPath()
-  for(let i=0;i<=180;i++){
-   const angle=start+i/180*length
-   const radius=riverRadius(angle,path)
-   const x=Math.cos(angle)*radius,y=Math.sin(angle)*radius
-   if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)
-  }
-  if(random()<.2){
-   // A long irregular sequence avoids visibly repeating four-dash patterns.
-   const dashes=Array.from({length:160},(_,i)=>i%2?8+Math.pow(random(),.7)*130:1+Math.pow(random(),2)*72)
-   ctx.setLineDash(dashes);ctx.lineDashOffset=random()*1200
-  }
-  ctx.stroke();ctx.setLineDash([])
- }
- // Fill angular gaps locally; do not move the galaxy or reshuffle existing strands.
- const fillRandom=tagRandom(62039+layer*877)
- const minimum=outerCoverage.reduce((sum,value)=>sum+value,0)/outerCoverage.length*.7
- for(let sector=0;sector<outerCoverage.length;sector++){
-  if(outerCoverage[sector]>=minimum)continue
-  const deficit=1-outerCoverage[sector]/Math.max(.01,minimum)
-  for(let strand=0;strand<3;strand++){
-   const start=(sector+fillRandom()*.5)/outerCoverage.length*Math.PI*2-.14
-   const length=.22+fillRandom()*.35,radial=.72+fillRandom()*.13
-   const path={base:inner+band*radial,band,phase:4*1.36+.5+layer*.18,spread:(fillRandom()-.5)*.065}
-   const rgb=palette[(sector+layer+strand)%palette.length],alpha=(light?.19:.28)*deficit
-   const gradient=ctx.createConicGradient(start,0,0),end=length/(Math.PI*2)
-   gradient.addColorStop(0,color(rgb,0));gradient.addColorStop(end*.3,color(rgb,alpha))
-   gradient.addColorStop(end*.65,color(rgb,alpha*.8));gradient.addColorStop(end,color(rgb,0));gradient.addColorStop(1,color(rgb,0))
-   ctx.strokeStyle=gradient;ctx.lineWidth=.4+fillRandom()*.5;trace(path,start,length,48);ctx.stroke()
-   for(let dust=0;dust<18;dust++){
-    const angle=start+fillRandom()*length,r=riverRadius(angle,path)+(fillRandom()-.5)*18
-    ctx.fillStyle=color(rgb,alpha*(.3+fillRandom()*.6));ctx.beginPath()
-    ctx.arc(Math.cos(angle)*r,Math.sin(angle)*r,.3+fillRandom()*.5,0,Math.PI*2);ctx.fill()
+  for(let i=0;i<[42,69,26,48][lane];i++){
+   const orbit={...spine,spread:(random()+random()-1)*.18}
+   const start=random()*turn,length=.14+random()**1.8*4.3
+   const rgb=palette[Math.floor(random()*palette.length)]
+   const bright=i%6===0,width=bright?.95:.62
+   const opacity=(light?.30:.40)*(bright?1:.58)
+   for(const [from,to,strength] of [[0,.12,.35],[.12,.87,1],[.87,1,.35]]){
+    const tint=color(rgb,opacity*strength),key=tint+width
+    let shape=groups.get(key)
+    if(!shape){shape=new Path2D();groups.set(key,shape);tracks.push({shape,tint,width})}
+    traceOrbit(shape,orbit,start+from*length,(to-from)*length)
+   }
+   if(i%13===0){
+    const phase=random(),period=8+random()*8
+    for(let j=0;j<4;j++){
+     const shape=new Path2D()
+     traceOrbit(shape,orbit,start+length*(.36+j*.04),length*.04)
+     flows.push({shape,tint:color(rgb,.62),width:1,phase:phase-j*.026+1,period})
+    }
    }
   }
  }
- // Fine particulate follows the same curved spines rather than filling the scene uniformly.
- for(let i=0;i<1800;i++){
-  const lane=i%5,radial=.16+lane*.145+(random()-.5)*.095
-  const path={base:inner+band*radial,band,phase:lane*1.36+.5+layer*.18,spread:0}
-  const angle=random()*Math.PI*2,r=riverRadius(angle,path)+(random()-.5)*9
-  const gathering=.35+.65*Math.pow(.5+.5*Math.sin(angle*2+lane),2)
-  const rgb=palette[(lane+layer)%palette.length]
-  ctx.fillStyle=color(rgb,(light?.14:.22)*gathering+random()*.17)
-  ctx.beginPath();ctx.arc(Math.cos(angle)*r,Math.sin(angle)*r,.25+random()*.65,0,Math.PI*2);ctx.fill()
+ // A moving camera can composite the static exposures in one draw per layer.
+ // At rest the paths are drawn at the final camera resolution.
+ const motionPlate=document.createElement('canvas')
+ motionPlate.width=motionPlate.height=2048
+ const plate=motionPlate.getContext('2d')!
+ plate.scale(motionPlate.width/(2*outer),motionPlate.height/(2*outer))
+ plate.translate(outer,outer);plate.lineJoin='round';plate.lineCap='round'
+ for(const track of tracks){
+  plate.strokeStyle=track.tint;plate.lineWidth=track.width;plate.stroke(track.shape)
  }
- return canvas
+ return {distance,motionPlate,tracks,flows}
 }
 
-export function setupTagNebula(root:HTMLElement,stats:TagStats) {
+export function setupTagNebula(root:HTMLElement,stats:TagStats,types:ReadonlyMap<string,"article"|"repo"|"video"|"share">) {
  const stage=root.querySelector<HTMLElement>('[data-tag-nebula]')!,canvas=stage.querySelector<HTMLCanvasElement>('canvas')!,ctx=canvas.getContext('2d')!
  const lifecycle=new AbortController(),signal=lifecycle.signal,reduced=matchMedia('(prefers-reduced-motion:reduce)')
  const entries=new Map([...stage.querySelectorAll<HTMLElement>('[data-tag-name]')].map(entry=>[entry.dataset.tagName!,entry]))
+ let starTones:{tint:string;halo:CanvasGradient}[]=[]
  let clusters:Cluster[]=[],width=0,height=0,frame=0,disposed=false,light=false
+ const toneIndex={article:0,repo:1,video:2,share:3}
+ const countsByTag=new Map(stats.counts.map(item=>[item.tag,item]))
  const start=performance.now()
  const angularSpeed=.021
  let galaxy:GalaxyWindow={centerX:0,centerY:0,innerRadius:1,outerRadius:1}
  let flowTime=0,lastFlow=0,stageVisible=false,rotationOffset=0,wheelAngle=0,inertiaVelocity=0,resizeTimer:ReturnType<typeof setTimeout>|undefined
  let pointer:{x:number;y:number}|undefined,space:HTMLCanvasElement|undefined
  let rivers:RiverLayer[]=[]
+ let panelOpen=false
  let focusMotion:{from:number;target:number;elapsed:number;duration:number;arrived?:()=>void}|undefined
  let camera=tagCameraOverview(),inspecting:string|undefined
  let cameraMotion:{from:TagCamera;tag?:string;angle:number;elapsed:number;duration:number;arrived?:()=>void}|undefined
  const resetFocus=()=>{
-  focusMotion=undefined;inspecting=undefined
+  lastFlow=performance.now();panelOpen=false;focusMotion=undefined;inspecting=undefined
   cameraMotion={from:{...camera},angle:0,elapsed:0,duration:.22}
   requestPaint()
  }
  let drag:{id:number;x:number;y:number;lastX:number;lastY:number;lastTime:number;velocity:number;active:boolean}|undefined,suppressClick=false
- const freeTextures=()=>{for(const river of rivers)river.texture.width=0;rivers=[];space&&(space.width=0);for(const cluster of clusters){cluster.spark.width=0}}
+ const freeTextures=()=>{for(const river of rivers){river.distance.width=0;river.motionPlate.width=0}rivers=[];space&&(space.width=0)}
  const positionClusters=()=>{
   const travel=flowTime*angularSpeed+rotationOffset
   clusters.forEach(cluster=>{
    const position=tagRiverPosition(cluster,travel,galaxy)
    cluster.x=position.x;cluster.y=position.y
    const screen=projectTagPoint(position,camera,width,height);cluster.screenX=screen.x;cluster.screenY=screen.y
+   const margin=(cluster.radius+120)*camera.scale
+   const visible=screen.x>=-margin&&screen.x<=width+margin&&screen.y>=-margin&&screen.y<=height+margin
+   if(!visible&&cluster.visible===false)return
+   cluster.visible=visible
    cluster.entry.style.transform=`translate3d(${screen.x.toFixed(2)}px,${screen.y.toFixed(2)}px,0) translate(-50%,-50%) scale(${camera.scale.toFixed(4)})`
   })
  }
@@ -214,15 +143,24 @@ export function setupTagNebula(root:HTMLElement,stats:TagStats) {
   if(disposed||stage.clientWidth<1)return
   width=stage.clientWidth;height=stage.clientHeight
   const layout=layoutTagRiver(stats.counts,width,height);galaxy=layout.galaxy
-  const ratio=Math.min(devicePixelRatio||1,1.5)
+  const ratio=Math.min(devicePixelRatio||1,3)
   canvas.width=Math.ceil(width*ratio);canvas.height=Math.ceil(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0)
   light=document.documentElement.getAttribute('saved-theme')!=='dark'
-  freeTextures();rivers=[0,1,2].map(layer=>{const flows:RiverFlow[]=[];return {texture:riverTexture(light,galaxy,layer,flows),flows}});space=deepSpaceTexture(width,height,light,true)
+  freeTextures();rivers=[0,1,2].map(layer=>buildRiver(light,galaxy,layer));space=deepSpaceTexture(width,height,light,true)
+  const stellarPalette=light?[[77,122,170],[56,136,120],[155,88,142],[164,127,68]]:[[158,198,242],[134,218,191],[232,169,216],[240,205,150]]
+  starTones=stellarPalette.map(rgb=>{
+   const halo=ctx.createRadialGradient(0,0,0,0,0,2.8)
+   halo.addColorStop(0,color(rgb,light?.50:.72))
+   halo.addColorStop(.24,color(rgb,light?.25:.38))
+   halo.addColorStop(.58,color(rgb,light?.07:.12))
+   halo.addColorStop(1,color(rgb,0))
+   return {tint:color(rgb,1),halo}
+  })
   clusters=layout.clusters.map(bounds=>{
-   const rgb=tagClusterColors(bounds.tag)[light?'light':'dark'],entry=entries.get(bounds.tag)!
-   const members=stats.counts.find(item=>item.tag===bounds.tag)?.members??[]
+   const entry=entries.get(bounds.tag)!
+   const members=countsByTag.get(bounds.tag)?.members??[]
    entry.style.width=`${bounds.radius*2}px`;entry.style.height=`${bounds.radius*1.5}px`
-   return {...bounds,screenX:bounds.x,screenY:bounds.y,entry,stars:tagStarPositions(bounds.tag,members,bounds.radius),spark:starTexture(rgb,light),scale:1,hover:0}
+   return {...bounds,screenX:bounds.x,screenY:bounds.y,entry,stars:tagStarPositions(bounds.tag,members,bounds.radius),scale:1,hover:0}
   })
   positionClusters();requestPaint()
  }
@@ -270,22 +208,25 @@ export function setupTagNebula(root:HTMLElement,stats:TagStats) {
   ctx.save();ctx.translate(width/2+camera.x,height/2+camera.y);ctx.scale(camera.scale,camera.scale);ctx.translate(-width/2,-height/2)
   for(const [layer,river] of rivers.entries()){
    const phase=layer*Math.PI*2/3
-   const weave=reduced.matches?0:(Math.sin(flowTime*.38+phase)-Math.sin(phase))*.024+flowTime*(layer-1)*.0018
-   const dilation=reduced.matches?1:1+Math.sin(flowTime*.28+phase)*.006
+   const weave=reduced.matches||layer===1?0:(Math.sin(flowTime*.38+phase)-Math.sin(phase))*.024+flowTime*(layer-1)*.0018
+   const dilation=reduced.matches||layer===1?1:1+Math.sin(flowTime*.28+phase)*.006
    ctx.save();ctx.translate(galaxy.centerX,galaxy.centerY);ctx.rotate(travel+weave);ctx.scale(dilation,dilation)
-   const diameter=galaxy.outerRadius*GALAXY_TEXTURE_SIZE/GALAXY_TEXTURE_RADIUS
-   ctx.drawImage(river.texture,-diameter/2,-diameter/2,diameter,diameter)
-   if(!reduced.matches){
-    ctx.save();ctx.scale(galaxy.outerRadius/GALAXY_TEXTURE_RADIUS,galaxy.outerRadius/GALAXY_TEXTURE_RADIUS)
-    drawRiverFlow(ctx,river.flows,flowTime,light);ctx.restore()
+   ctx.scale(galaxy.outerRadius/GALAXY_TEXTURE_RADIUS,galaxy.outerRadius/GALAXY_TEXTURE_RADIUS)
+   ctx.lineJoin='round';ctx.lineCap='round'
+   ctx.drawImage(river.distance,-GALAXY_TEXTURE_RADIUS,-GALAXY_TEXTURE_RADIUS,GALAXY_TEXTURE_RADIUS*2,GALAXY_TEXTURE_RADIUS*2)
+   if((cameraMotion||focusMotion)&&!reduced.matches){
+    ctx.drawImage(river.motionPlate,-GALAXY_TEXTURE_RADIUS,-GALAXY_TEXTURE_RADIUS,GALAXY_TEXTURE_RADIUS*2,GALAXY_TEXTURE_RADIUS*2)
+   }else for(const track of river.tracks){
+    ctx.strokeStyle=track.tint;ctx.lineWidth=track.width;ctx.stroke(track.shape)
    }
+   drawRiverFlow(ctx,river.flows,reduced.matches?0:elapsed)
    ctx.restore()
   }
   for(const [clusterIndex,cluster] of clusters.entries()){
    const screenRadius=cluster.radius*camera.scale
    if(cluster.screenY+screenRadius<0||cluster.screenY-screenRadius>height||cluster.screenX+screenRadius<0||cluster.screenX-screenRadius>width)continue
    if(pointer&&box){const x=pointer.x-box.left,y=pointer.y-box.top;cluster.entry.classList.toggle('is-hovered',((x-cluster.screenX)/screenRadius)**2+((y-cluster.screenY)/(screenRadius*.72))**2<1)}
-   const active=cluster.entry.classList.contains('is-hovered')||Boolean(focused&&cluster.entry.contains(focused))||cluster.entry.classList.contains('is-located')
+   const active=cluster.entry.classList.contains('is-hovered')||Boolean(focused&&cluster.entry.contains(focused))
    cluster.hover=active?(cluster.hover||now):0
    cluster.scale=reduced.matches?(active?1.035:1):cluster.scale+((active?1.035:1)-cluster.scale)*(1-Math.exp(-delta/.28))
    ctx.save();ctx.translate(cluster.x,cluster.y);ctx.scale(cluster.scale,cluster.scale)
@@ -294,23 +235,38 @@ export function setupTagNebula(root:HTMLElement,stats:TagStats) {
     const enter=reduced.matches?1:Math.min(1,Math.max(0,(elapsed-Math.min(clusterIndex*.025,.5)-.1-index%9*.065)/.65))
     const enhanced=active?(reduced.matches?1:Math.min(1,Math.max(0,(now-cluster.hover)/650-index/Math.max(1,cluster.stars.length)*.7))):0
     ctx.globalAlpha=enter*Math.min(1,twinkle+enhanced*.35)
-    const size=16+(index%4)*1.6+enhanced*3
+    const brilliance=(1+Math.cos(point.phase))/2
+    const radius=2.5+brilliance**4*1.1+enhanced*.5
     const position=reduced.matches?point:tagStarMotion(point,cluster.radius,flowTime)
-    ctx.drawImage(cluster.spark,position.x-size/2,position.y-size/2,size,size)
+    ctx.save();ctx.translate(position.x,position.y);ctx.rotate(.22*Math.sin(point.phase))
+    ctx.scale(radius,radius)
+    const tone=starTones[toneIndex[types.get(point.id)??"article"]]
+    const haloScale=.68+.32*brilliance
+    ctx.save()
+    ctx.scale(haloScale,haloScale)
+    ctx.globalAlpha*=.65+.35*Math.min(1,brilliance/.85)**2
+    ctx.fillStyle=tone.halo
+    ctx.fillRect(-2.8,-2.8,5.6,5.6)
+    ctx.restore()
+    ctx.fillStyle=tone.tint
+    if(brilliance>.85)ctx.fill(starShape)
+    else {ctx.beginPath();ctx.arc(0,0,.63,0,Math.PI*2);ctx.fill()}
+    ctx.fillStyle=light?"#fffaf1":"#f6faff";ctx.beginPath();ctx.arc(0,0,.22+brilliance*.08,0,Math.PI*2);ctx.fill()
+    ctx.restore()
    }
    ctx.restore()
   }
   ctx.restore()
   // Open the expanding panel only after its source label reached the final view.
-  cameraArrived?.()
-  if(!frame&&stageVisible&&(!reduced.matches||wheelAngle!==0||focusMotion||cameraMotion))frame=requestAnimationFrame(paint)
+  if(cameraArrived){panelOpen=true;cameraArrived()}
+  if(!panelOpen&&!frame&&stageVisible&&(!reduced.matches||wheelAngle!==0||focusMotion||cameraMotion))frame=requestAnimationFrame(paint)
  }
- function requestPaint(){if(!disposed&&!document.hidden&&!frame)frame=requestAnimationFrame(paint)}
+ function requestPaint(){if(!panelOpen&&!disposed&&!document.hidden&&!frame)frame=requestAnimationFrame(paint)}
  const focus=(tag:string,arrived?:()=>void,zoomIn=false)=>{
   const cluster=clusters.find(cluster=>cluster.tag===tag);if(!cluster)return
-  wheelAngle=0;inertiaVelocity=0
+  lastFlow=performance.now();panelOpen=false;wheelAngle=0;inertiaVelocity=0
   const from=flowTime*angularSpeed+rotationOffset,target=tagFocusAngle(from,cluster.phase)
-  const duration=.38+Math.min(.32,Math.abs(target-from)*.12)
+  const duration=.38+.48*Math.sqrt(Math.abs(target-from)/Math.PI)
   if(zoomIn){
    inspecting=tag
    cameraMotion={from:{...camera},tag,angle:target,elapsed:0,duration,arrived}
@@ -377,5 +333,5 @@ export function setupTagNebula(root:HTMLElement,stats:TagStats) {
   requestPaint()
  },{signal})
  rebuild()
- return {focus,resetFocus,refresh:requestPaint,dispose:()=>{disposed=true;lifecycle.abort();resize.disconnect();sceneObserver.disconnect();cancelAnimationFrame(frame);clearTimeout(resizeTimer);freeTextures();canvas.width=canvas.height=0}}
+ return {focus,resetFocus,dispose:()=>{disposed=true;lifecycle.abort();resize.disconnect();sceneObserver.disconnect();cancelAnimationFrame(frame);clearTimeout(resizeTimer);freeTextures();canvas.width=canvas.height=0}}
 }

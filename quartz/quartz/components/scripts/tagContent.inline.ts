@@ -53,8 +53,7 @@ document.addEventListener('nav',()=>{
  let indexedProjects:IndexedContent[]=[]
  const projectDialog=setupTagProjectDialog(lifecycle.signal,()=>{nebula?.resetFocus();const url=new URL(location.href);url.searchParams.delete('tag');history.replaceState(history.state,'',url)},()=>{
   clearTimeout(locateTimer)
-  for(const scope of [root,sidebar])scope?.querySelectorAll('.is-located').forEach(entry=>entry.classList.remove('is-located'))
-  nebula?.refresh()
+  sidebar?.querySelectorAll('.is-located').forEach(entry=>entry.classList.remove('is-located'))
  })
  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!projectDialog?.open)nebula?.resetFocus()},{signal:lifecycle.signal})
  window.addCleanup(()=>nebula?.dispose())
@@ -96,15 +95,14 @@ document.addEventListener('nav',()=>{
   // cleanup resets the camera and would otherwise cancel this new selection.
   projectDialog.close(true)
   const url=new URL(location.href);url.searchParams.set('tag',entry.dataset.tagName!);history.replaceState(history.state,'',url)
-  for(const scope of [root,sidebar])scope?.querySelectorAll('.is-located').forEach(previous=>previous.classList.remove('is-located'))
+  sidebar?.querySelectorAll('.is-located').forEach(previous=>previous.classList.remove('is-located'))
   clearTimeout(locateTimer)
   const link=[...sidebar?.querySelectorAll<HTMLElement>('[data-tag-locate]')??[]].find(item=>item.dataset.tagLocate===entry.dataset.tagName)
-  entry.classList.add('is-located');link?.classList.add('is-located')
-  nebula?.refresh()
+  link?.classList.add('is-located')
   nebula?.focus(entry.dataset.tagName!,()=>{
    if(lifecycle.signal.aborted||!entry.isConnected)return
    projectDialog?.show(entry.dataset.tagName!,indexedProjects,entry.querySelector<HTMLElement>('.tag-cluster-label')!)
-   locateTimer=setTimeout(()=>{entry.classList.remove('is-located');link?.classList.remove('is-located');nebula?.refresh()},3600)
+   locateTimer=setTimeout(()=>link?.classList.remove('is-located'),3600)
   },true)
  }
  document.addEventListener('click',event=>{
@@ -134,7 +132,7 @@ document.addEventListener('nav',()=>{
    const html=renderTagIndex(stats)
    nebula?.dispose()
    if(renderedIndex!==html){index!.innerHTML=html;renderedIndex=html}
-   nebula=stats.counts.length?setupTagNebula(root,stats):undefined
+   nebula=stats.counts.length?setupTagNebula(root,stats,new Map(indexed.map(work=>[work.id,work.type]))):undefined
    if(navigation)navigation.innerHTML=renderTagNavigation(stats)
    sidebar?.setAttribute('aria-busy','false')
    filterNavigation()

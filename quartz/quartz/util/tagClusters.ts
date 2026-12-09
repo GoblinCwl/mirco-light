@@ -28,21 +28,43 @@ export function tagGalaxyWindow(width:number,height:number):GalaxyWindow {
  const outerRadius=Math.max(width*1.65,height*1.12)
  return {centerX:outerRadius+width*.015,centerY:height/2,outerRadius,innerRadius:Math.max(outerRadius*.25,outerRadius-width*1.2)}
 }
+export type TagOrbit={base:number;band:number;phase:number;spread:number}
+export const tagRiverLanes=[.14,.37,.49,.82]
+export function tagLaneOrbit(inner:number,band:number,lane:number):TagOrbit {
+ return {base:inner+tagRiverLanes[lane]*band,band,phase:lane*1.74,spread:0}
+}
+export function tagOrbitRadius(angle:number,orbit:TagOrbit){
+ const phase=angle*2+orbit.phase
+ const spine=.045*Math.sin(phase)+.017*Math.sin(3*angle-orbit.phase)
+ const opening=.17+.83*(.5+.5*Math.sin(phase+.6))**1.4
+ return orbit.base+orbit.band*(spine+orbit.spread*opening)
+}
 export function layoutTagRiver(tags:{tag:string;count:number}[],width:number,height:number) {
  const ordered=[...tags].sort((a,b)=>tagSeed(a.tag)-tagSeed(b.tag)),galaxy=tagGalaxyWindow(width,height)
- const maximum=Math.max(1,...tags.map(tag=>tag.count)),maxRadius=Math.min(108,width*.17)
+ // Grow the circumference as the catalogue grows, keeping the visible crop
+ // and the width of its luminous bands at their original scale.
+ const extraRadius=Math.max(0,ordered.length*32-galaxy.outerRadius*2*Math.PI)/(2*Math.PI)
+ galaxy.outerRadius+=extraRadius;galaxy.innerRadius+=extraRadius;galaxy.centerX+=extraRadius
+ const maximum=tags.reduce((n,tag)=>Math.max(n,tag.count),1),maxRadius=Math.min(108,width*.17)
  const band=galaxy.outerRadius-galaxy.innerRadius
- // Keep every cluster reachable in the crop even though the inner hole is
- // entirely offscreen. Reserve room for its upright HTML label at either edge.
- const margin=Math.min(78,width*.25)
- const minOrbit=Math.max(galaxy.innerRadius+band*.28,galaxy.centerX-width+margin)
- const maxOrbit=Math.min(galaxy.outerRadius-band*.06,galaxy.centerX-margin)
- const clusters:ClusterBounds[]=ordered.map((tag,index)=>{
-  const random=tagRandom(tagSeed(tag.tag)),phase=Math.PI+index*Math.PI*(3-Math.sqrt(5))
-  const orbitRadius=minOrbit+random()*(maxOrbit-minOrbit)
-  const point={x:galaxy.centerX+Math.cos(phase)*orbitRadius,y:galaxy.centerY+Math.sin(phase)*orbitRadius}
-  return {...tag,...point,radius:tagClusterRadius(tag.count,maximum,maxRadius),phase,orbitRadius}
+ const lanes=tagRiverLanes.map((_,lane)=>({lane,tags:[] as typeof ordered}))
+ const margin=Math.min(48,width*.12)
+ const visible=lanes.filter(({lane})=>{
+  const x=galaxy.centerX-tagLaneOrbit(galaxy.innerRadius,band,lane).base
+  return x>margin&&x<width-margin
  })
+ const available=visible.length?visible:lanes
+ ordered.forEach((tag,index)=>available[index%available.length].tags.push(tag))
+ const clusters:ClusterBounds[]=[]
+ for(const {lane,tags:members} of available){
+  const orbit=tagLaneOrbit(galaxy.innerRadius,band,lane)
+  members.forEach((tag,index)=>{
+   const phase=Math.PI+(index+(lane*.382)%1)*2*Math.PI/members.length
+   const orbitRadius=tagOrbitRadius(phase,orbit)
+   const x=galaxy.centerX+Math.cos(phase)*orbitRadius,y=galaxy.centerY+Math.sin(phase)*orbitRadius
+   clusters.push({...tag,x,y,radius:tagClusterRadius(tag.count,maximum,maxRadius),phase,orbitRadius})
+  })
+ }
  return {clusters,galaxy}
 }
 export function tagFocusAngle(current:number,phase:number) {
@@ -66,7 +88,7 @@ export function tagRandom(seed:number) {
  }
 }
 export function tagStarPositions(tag:string,ids:string[],radius:number) {
- const points:{x:number;y:number;phase:number;period:number}[]=[]
+ const points:{id:string;x:number;y:number;phase:number;period:number}[]=[]
  // Spatial buckets keep dense clusters inexpensive without dropping members.
  const buckets=new Map<string,{x:number;y:number}[]>()
  const crowded=(x:number,y:number)=>{
@@ -86,7 +108,7 @@ export function tagStarPositions(tag:string,ids:string[],radius:number) {
   if(Math.abs(x)<Math.min(70,radius*.8)&&Math.abs(y)<22)y=(y<0?-1:1)*Math.min(radius*.59,24+random()*radius*.14)
   const key=`${Math.floor(x/4)}:${Math.floor(y/4)}`,bucket=buckets.get(key)??[]
   bucket.push({x,y});buckets.set(key,bucket)
-  points.push({x,y,phase:random()*Math.PI*2,period:3+random()*6})
+  points.push({id,x,y,phase:random()*Math.PI*2,period:3+random()*6})
  }
  return points
 }

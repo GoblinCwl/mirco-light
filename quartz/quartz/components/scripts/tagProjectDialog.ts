@@ -12,6 +12,7 @@ import {tagClusterStyle} from '../../util/tagClusters'
 import {tagProjects} from '../../util/tagProjects'
 import {SITE_DATE_TIME_ZONE} from '../../util/formatDate'
 
+const projectDate=new Intl.DateTimeFormat('zh-CN',{timeZone:SITE_DATE_TIME_ZONE})
 const labels={article:'文章',share:'分享',repo:'仓库',video:'视频'}
 export function setupTagProjectDialog(signal:AbortSignal,onClose:()=>void,onDismiss:()=>void) {
  const dialog=node('dialog','','tag-project-dialog'),heading=node('header','','tag-project-heading')
@@ -45,10 +46,10 @@ export function setupTagProjectDialog(signal:AbortSignal,onClose:()=>void,onDism
   const contentOpacity=[heading,list].map(element=>getComputedStyle(element).opacity)
   onDismiss();transition?.cancel();transition=undefined
   if(instant||reduced.matches){dialog.close();release();return}
-  closing=true
+  closing=true;dialog.classList.add('is-closing')
   for(const animation of contentMotion)animation.cancel()
   contentMotion=[heading,list].map((element,index)=>element.animate([{opacity:contentOpacity[index]},{opacity:0}],{duration:90,fill:"forwards"}))
-  const animation=dialog.animate([from,{transform:originTransform(),opacity:.25}],{duration:150,easing:'cubic-bezier(.4,0,.6,1)',fill:'forwards'})
+  const animation=dialog.animate([from,{transform:originTransform(),opacity:.25}],{duration:190,easing:'cubic-bezier(.4,0,.25,1)',fill:'forwards'})
   transition=animation
   animation.onfinish=()=>{if(transition===animation&&dialog.open){dialog.close();release()}}
  }
@@ -69,6 +70,7 @@ export function setupTagProjectDialog(signal:AbortSignal,onClose:()=>void,onDism
    // A new selection supersedes an unfinished close; its callback must never
    // close the replacement content or leave the new source label hidden.
    transition?.cancel();transition=undefined;closing=false
+   dialog.classList.remove('is-closing')
    if(dialog.open){source?.removeAttribute('data-project-open');source=origin;source.setAttribute('data-project-open','')}
    const projects=tagProjects(pages,tag)
    title.textContent=tag;subtitle.textContent=`${projects.length} 个项目`
@@ -81,6 +83,7 @@ export function setupTagProjectDialog(signal:AbortSignal,onClose:()=>void,onDism
    let shown=0,ready=dialog.open
    const appendBatch=()=>{
    const chunk=projects.slice(shown,shown+20);shown+=chunk.length
+   const rows=document.createDocumentFragment()
    for(const project of chunk){
     const row=node('li'),entry=node('div','','tag-project-open'),link=node('a',project.title,'internal tag-project-name'),icon=node('span','','tag-project-type')
     icon.setAttribute('aria-hidden','true');icon.innerHTML=contentTypeIcons[project.type]
@@ -92,9 +95,10 @@ export function setupTagProjectDialog(signal:AbortSignal,onClose:()=>void,onDism
     const text=node('span','','tag-project-copy'),name=link
     if(project.encrypted){const lock=node('span','','encrypted-mark');lock.innerHTML=encryptedIcon;lock.setAttribute('aria-label',project.type==='article'?'加密文章':'需要提取码');name.prepend(lock)}
     const meta=node('span',labels[project.type],'tag-project-meta'),date=new Date(project.updatedAt||project.createdAt||'')
-    if(Number.isFinite(date.getTime())){const time=node('time',date.toLocaleDateString('zh-CN',{timeZone:SITE_DATE_TIME_ZONE}));time.dateTime=date.toISOString();meta.append(document.createTextNode(' · '),time)}
-    text.append(name,meta);entry.append(icon,text);row.append(entry);list.insertBefore(row,sentinel)
+    if(Number.isFinite(date.getTime())){const time=node('time',projectDate.format(date));time.dateTime=date.toISOString();meta.append(document.createTextNode(' · '),time)}
+    text.append(name,meta);entry.append(icon,text);row.append(entry);rows.append(row)
    }
+   list.insertBefore(rows,sentinel)
    more.setEnabled(ready&&shown<projects.length)
    sentinel.hidden=shown>=projects.length
    }
