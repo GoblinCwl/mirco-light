@@ -10,7 +10,7 @@ const duration = (seconds: number) => {
   return minutes >= 60 ? `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分` : `${minutes} 分钟`
 }
 
-export function createActivityCategoryDetails() {
+export function createActivityCategoryDetails(onClose: () => void) {
   const node = (tag: string, text = "", className = "") => {
     const element = document.createElement(tag)
     element.textContent = text
@@ -31,7 +31,12 @@ export function createActivityCategoryDetails() {
   document.body.append(dialog)
   let trigger: HTMLElement | undefined
   close.addEventListener("click", () => void closeSiteDialog(dialog))
-  dialog.addEventListener("close", () => {if(!dialog.open)trigger?.setAttribute("aria-expanded", "false")})
+  dialog.addEventListener("close", () => {
+    if (dialog.open) return
+    trigger?.setAttribute("aria-expanded", "false")
+    trigger = undefined
+    onClose()
+  })
   dialog.addEventListener("click", event => {
     if (event.target !== dialog) return
     const rect = dialog.getBoundingClientRect()

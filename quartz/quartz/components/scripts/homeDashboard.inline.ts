@@ -27,7 +27,6 @@ const activityDuration = (seconds: number) => {
 
 const updateActivityCards = () => {
   document.querySelectorAll<HTMLElement>("[data-home-activity]").forEach((card) => {
-    const categoryDetails = createActivityCategoryDetails()
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 35000)
     window.addCleanup(() => { controller.abort(); clearTimeout(timeout) })
@@ -51,7 +50,9 @@ const updateActivityCards = () => {
         bar?.replaceChildren()
         list?.replaceChildren()
         const categoryItems: { row: HTMLElement; segment: HTMLElement }[] = []
-        const highlightCategory = (active?: HTMLElement) => {
+        let detailRow: HTMLElement | undefined
+        const highlightCategory = (hovered?: HTMLElement) => {
+          const active = detailRow ?? hovered
           categoryItems.forEach(({ row, segment }) => {
             const selected = row === active
             row.classList.toggle("is-highlighted", selected)
@@ -60,6 +61,10 @@ const updateActivityCards = () => {
             segment.classList.toggle("is-highlighted", selected)
           })
         }
+        const categoryDetails = createActivityCategoryDetails(() => {
+          detailRow = undefined
+          highlightCategory()
+        })
         const leadingCategory = result.categories.reduce<typeof result.categories[number] | undefined>((best, category) =>
           Number.isFinite(category.seconds) && Number.isFinite(category.percent) && Math.round(category.seconds / 60) >= 1 && (!best || category.seconds > best.seconds) ? category : best, undefined)
         result.categories.forEach((category) => {
@@ -85,6 +90,7 @@ const updateActivityCards = () => {
           categoryItems.push({ row, segment })
           for (const target of [row, segment]) {
             const openDetails = () => {
+              detailRow = row
               highlightCategory()
               categoryDetails.open(category, result, target)
             }
