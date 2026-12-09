@@ -48,7 +48,7 @@ export function setupVisitorDetails() {
   const search = document.createElement("button")
   search.type = "submit"; search.textContent = "查询"
   form.append(region, dateField, search)
-  const rangeNote=node("p","＊ 表示国家。来访记录仅显示最近 7 天，地区统计保留历史数据。","visitor-details-caption")
+  const rangeNote=node("p","来访记录仅显示最近 7 天，地区统计保留历史数据。","visitor-details-caption")
   const results = node("div", "", "visitor-details-results")
   results.setAttribute("aria-live", "polite")
   const pagination = node("div", "", "infinite-scroll-trigger")
