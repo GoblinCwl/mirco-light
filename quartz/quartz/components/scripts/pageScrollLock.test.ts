@@ -19,12 +19,12 @@ function fixture(t:TestContext){
 }
 test('drawer locking preserves the page offset and restores only the styles it changed',t=>{
  const {body,html,scrolls}=fixture(t),release=lockPageScroll();t.after(release)
- assert.equal(body.style.getPropertyValue('position'),'fixed');assert.equal(body.style.getPropertyValue('top'),'-420px');assert.equal(html.style.getPropertyValue('overflow'),'hidden')
+ assert.equal(body.style.getPropertyValue('position'),'');assert.equal(body.style.getPropertyValue('top'),'3px');assert.equal(html.style.getPropertyValue('overflow'),'hidden')
  release();release();assert.equal(body.style.getPropertyValue('position'),'');assert.equal(body.style.getPropertyValue('top'),'3px');assert.equal(body.style.getPropertyValue('color'),'red');assert.equal(html.style.getPropertyValue('overflow-x'),'clip');assert.deepEqual(scrolls,[{left:0,top:420,behavior:'instant'}])
 })
 test('fullscreen starts at the viewport origin and nested locks do not unlock each other',t=>{
  const {body,scrolls}=fixture(t),drawer=lockPageScroll(),fullscreen=lockPageScroll({reset:true});t.after(()=>{fullscreen();drawer()})
- assert.equal(body.style.getPropertyValue('top'),'0');fullscreen();assert.equal(body.style.getPropertyValue('top'),'-420px');assert.equal(scrolls.length,0);drawer();assert.equal(scrolls.length,1)
+ assert.equal(body.style.getPropertyValue('top'),'0');fullscreen();assert.equal(body.style.getPropertyValue('top'),'3px');assert.equal(scrolls.length,1);drawer();assert.equal(scrolls.length,2)
 })
 test('aborting a page releases its lock, and aborted owners cannot acquire one',t=>{
  const {body}=fixture(t),controller=new AbortController(),release=lockPageScroll({signal:controller.signal});t.after(release);controller.abort();assert.equal(body.style.getPropertyValue('position'),'');lockPageScroll({signal:controller.signal})();assert.equal(body.style.getPropertyValue('position'),'')
@@ -39,7 +39,7 @@ test('lightbox preserves body geometry and reserves the existing scrollbar gutte
  release();assert.equal(html.style.getPropertyValue('scrollbar-gutter'),'');assert.equal(body.style.getPropertyValue('top'),'3px')
 })
 test('nested fixed overlay returns to lightbox layout without unlocking scrolling',t=>{
- const {html,body}=fixture(t),lightbox=lockPageScroll({preserveLayout:true}),drawer=lockPageScroll();t.after(()=>{drawer();lightbox()})
+ const {html,body}=fixture(t),lightbox=lockPageScroll({preserveLayout:true}),drawer=lockPageScroll({reset:true});t.after(()=>{drawer();lightbox()})
  assert.equal(body.style.getPropertyValue('position'),'fixed');drawer()
  assert.equal(body.style.getPropertyValue('position'),'');assert.equal(body.style.getPropertyValue('top'),'3px');assert.equal(html.style.getPropertyValue('overflow'),'hidden');lightbox()
 })

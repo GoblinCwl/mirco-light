@@ -14,7 +14,7 @@ export function renderStandaloneError(code:ErrorCode,cfg:ErrorConfig,favicon:str
  main{box-sizing:border-box;width:min(100%,34rem);padding:.5rem clamp(1rem,4vw,2.25rem);}
  ${errorNoticeStyle}`
  return '<!DOCTYPE html>'+render(<html lang={cfg.locale.split('-')[0]}>
-  <head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="robots" content="noindex, nofollow"/>
+  <head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><meta name="robots" content="noindex, nofollow"/>
    <title>{code} · {content.title} · {cfg.pageTitle}</title>
    <link rel="icon" href={favicon}/>
    <style dangerouslySetInnerHTML={{__html:css.replace(/<\/style/gi,'<\\/style')}}/>

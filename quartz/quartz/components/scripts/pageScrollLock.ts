@@ -1,7 +1,8 @@
 import {sharedState} from './sharedRequest'
 type Snapshot={element:HTMLElement;values:[string,string,string][]}
 const state=sharedState('page-scroll-lock:v2',()=>({owners:new Map<symbol,{reset:boolean;fixed:boolean}>(),saved:[] as Snapshot[],scroll:{left:0,top:0},fixed:false}))
-// Drawers/fullscreen retain Safari fixed-body locking; lightboxes preserve layout.
+// Keep the document in normal flow for overlays. Only fullscreen previews need
+// to pin the document at the viewport origin.
 export function lockPageScroll(options:{reset?:boolean;signal?:AbortSignal;preserveLayout?:boolean}={}){
  if(options.signal?.aborted)return ()=>{}
  const owner=Symbol(),html=document.documentElement,body=document.body
@@ -14,7 +15,7 @@ export function lockPageScroll(options:{reset?:boolean;signal?:AbortSignal;prese
   html.style.setProperty('overflow','hidden','important');html.style.setProperty('overscroll-behavior','none','important')
   body.style.setProperty('overscroll-behavior','none','important')
  }
- state.owners.set(owner,{reset:!!options.reset,fixed:!options.preserveLayout})
+ state.owners.set(owner,{reset:!!options.reset,fixed:!!options.reset&&!options.preserveLayout})
  const position=()=>{
   const fixed=[...state.owners.values()].some(value=>value.fixed)
   if(fixed){

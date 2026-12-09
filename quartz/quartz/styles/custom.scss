@@ -92,7 +92,6 @@ body[data-slug="index"] .home-profile-card img.site-profile-avatar {
 }
 
 @media(max-width:800px){
- html,body{overscroll-behavior-y:none;}
  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]),textarea,select{font-size:max(16px,1em)!important;}
  :is(table.directory-table,.drive-file-table) a:hover{text-decoration:none;}
 }
