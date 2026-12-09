@@ -19,20 +19,23 @@
   }
 }
 
+:root {
+  --article-image-loading-bg: color-mix(in srgb, var(--light) 78%, var(--lightgray));
+}
+:root[saved-theme="dark"] {
+  --article-image-loading-bg: color-mix(in srgb, var(--light) 88%, var(--lightgray));
+}
+
 /* Subtle loading overlay */
 .image-loading-overlay {
   display: grid;
   place-items: center;
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--light) 88%, var(--lightgray));
+  background: var(--article-image-loading-bg);
   z-index: 1;
   pointer-events: none;
   transition: opacity 0.3s ease-in-out;
-}
-
-:root:not([saved-theme="dark"]) .image-loading-overlay {
-  background: color-mix(in srgb, var(--light) 78%, var(--lightgray));
 }
 
 .image-loading-spinner {

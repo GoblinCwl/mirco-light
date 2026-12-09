@@ -11,13 +11,13 @@ export function driveHoverFile(file:PreviewFile,address:string,access:PreviewAcc
   return wrapper
 }
 
-function previewElements() {
+function previewElements(articleVideo = false) {
   const wrapper=node('div','','drive-page drive-hover-file'),chooser=node('div'),select=node('select'),body=node('div')
   body.className='drive-preview-body drive-hover-preview-body'
   wrapper.setAttribute('data-drive-loading-root','')
-  const loading=node('span','','drive-loading-overlay')
+  const loading=node('span','',articleVideo ? 'image-loading-overlay' : 'drive-loading-overlay')
   loading.setAttribute('data-drive-page-loading','');loading.setAttribute('role','status');loading.setAttribute('aria-label','正在加载文件预览')
-  loading.innerHTML='<span class="drive-loading-badge"><span class="drive-loading" aria-hidden="true"><svg class="drive-loading-progress" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="11" pathLength="100"/></svg><i></i></span></span>'
+  loading.innerHTML=articleVideo ? '<span class="image-loading-spinner" aria-hidden="true"></span>' : '<span class="drive-loading-badge"><span class="drive-loading" aria-hidden="true"><svg class="drive-loading-progress" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="11" pathLength="100"/></svg><i></i></span></span>'
   chooser.hidden=true;chooser.append(select);wrapper.append(chooser,body,loading)
   return {wrapper,chooser,body}
 }
@@ -33,7 +33,7 @@ export function mountArticleVideos() {
     if (target.closest('.popover,.drive-page') || video.childElementCount || video.autoplay || video.loop) continue
     const url = new URL(target.dataset.videoSrc || video.src, document.baseURI)
     if (!['https:', 'http:'].includes(url.protocol)) continue
-    const {wrapper,chooser,body} = previewElements()
+    const {wrapper,chooser,body} = previewElements(true)
     wrapper.className = 'drive-page article-video-preview'
     body.className = 'drive-preview-body'
     const viewport = node('div')

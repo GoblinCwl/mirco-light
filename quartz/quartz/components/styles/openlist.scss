@@ -489,16 +489,23 @@ body.drive-web-fullscreen-host{inset:0!important;touch-action:manipulation;}
   margin-block: 1rem;
 
   [data-drive-preview] { min-height: 0; }
+  .drive-renderer-frame[data-preview-kind="video"] { background: transparent; }
   &[data-drive-loading] [data-drive-preview] { aspect-ratio: 16 / 9; }
-  [data-drive-page-loading] { position: absolute; inset: 0; width: auto; height: auto; transform: none; }
+  [data-drive-page-loading] {
+    position: absolute; inset: 0; width: auto; height: auto; transform: none;
+    background: var(--article-image-loading-bg); border-radius: 6px;
+    &[hidden] { display: none; }
+  }
 }
 
 .article-video-placeholder {
+  position: relative;
+  overflow: hidden;
+  margin-block: 1rem;
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: 6px;
-  background: var(--moreLight);
 }
 @media (scripting: none) {
   .article-video-placeholder { display: none; }

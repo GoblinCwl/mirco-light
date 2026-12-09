@@ -64,7 +64,9 @@ const Content: QuartzComponent = ({ fileData, tree }: QuartzComponentProps) => {
     const placeholder: Element = { type: "element", tagName: "span", properties: {
       className: ["article-video-placeholder"], dataVideoSrc: props.src, dataVideoPoster: props.poster,
       role: "status", ariaLabel: "正在加载视频",
-    }, children: [] }
+    }, children: [{ type: "element", tagName: "span", properties: { className: ["image-loading-overlay"] }, children: [
+      { type: "element", tagName: "span", properties: { className: ["image-loading-spinner"], ariaHidden: "true" }, children: [] },
+    ] }] }
     parent.children.splice(index, 1, placeholder, { type: "element", tagName: "noscript", properties: {}, children: [element] })
     return SKIP
   })
