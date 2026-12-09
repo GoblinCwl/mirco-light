@@ -7,7 +7,7 @@ import {readContentCatalog} from './contentCatalog'
 import {markdown} from "./repoMarkdown"
 import {repoCode} from "./repoCode"
 import { activateDirectoryGroup } from "./directoryGroups"
-import { setPageModified, latestPageDate } from "./pageModified"
+import { setPageModified } from "./pageModified"
 import { createRepoViewNavigation } from "./repoViewNavigation"
 import { repoSidebar, repoCatalogSidebar } from "./repoSidebar"
 import { setupRepoDirectories, prepareRepoDirectoryNavigation } from "./repoNavigation"
@@ -156,7 +156,7 @@ async function renderRepo(root: HTMLElement, signal: AbortSignal) {
       if (signal.aborted) return
       const repos = data.repositories.filter(r => !route.language || (r.language || "其他") === route.language)
       if(route.language&&!repos.length)throw new PageNotFoundError("语言分类不存在")
-      setPageModified(root.closest(".center")!, latestPageDate(repos.map(repo => repo.pushed_at)))
+      setPageModified(root.closest(".center")!, null)
       showGraph()
       updateProjectCanonical(repoHref())
       updateWorkMetadata(document.title, "开源项目、代码与版本记录")

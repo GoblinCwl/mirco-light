@@ -209,7 +209,7 @@ document.addEventListener("nav", () => {
         const {route,video,group}=resolveVideoPage(library,new URL(location.href))
         updateProjectCanonical(videoHref(route.bvid, route.bvid ? "" : group?.id))
         const aside=document.querySelector<HTMLElement>("[data-video-sidebar]")!
-        heading(group, video, latestPageDate((group ? collectionVideos(library, group) : library.videos).map(item => item.publishedAt)), video ? [...videoTagsByBvid(library).get(video.bvid) || []] : [])
+        heading(group, video, group && !video ? latestPageDate(collectionVideos(library, group).map(item => item.publishedAt)) : null, video ? [...videoTagsByBvid(library).get(video.bvid) || []] : [])
         updateWorkMetadata(document.title, video ? video.description : group?.description || "视频创作与系列记录", video ? {
           "@type": "VideoObject", name: video.title, thumbnailUrl: video.cover || undefined,
           uploadDate: video.publishedAt || undefined, duration: video.duration > 0 ? `PT${video.duration}S` : undefined,
