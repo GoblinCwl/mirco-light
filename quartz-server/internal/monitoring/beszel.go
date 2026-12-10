@@ -278,9 +278,58 @@ func (m *Manager) recent(id string, values map[string]any) []Point {
 	return points
 }
 func (m *Manager) Monitoring(ctx context.Context) (map[string]any, error) {
-	values, err := m.Settings(ctx)
-	if err != nil {
-		return nil, err
+	return m.snapshot(ctx, false)
+}
+
+func (m *Manager) MinuteHistory(ctx context.Context) (map[string]any, error) {
+	return m.snapshot(ctx, true)
+}
+
+func (m *Manager) snapshot(ctx context.Context, historical bool) (map[string]any, error) {
+	now := time.Now().UTC()
+	var values map[string]any
+	var err error
+	rangeName := "1m"
+	history := []Point{}
+	if historical {
+		rangeName = "30m"
+		const layout = "2006-01-02 15:04:05.000Z"
+		start := now.Truncate(time.Minute).Add(-29 * time.Minute)
+		rows, err := m.DB.QueryContext(ctx, `SELECT s.created,s.stats FROM system_stats s JOIN systems h ON h.id=s.system
+			WHERE h.name=? AND s.type='1m' AND s.created>=? AND s.created<=? ORDER BY s.created`, "Cwl-Server", start.Format(layout), now.Format(layout))
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var created string
+			var payload []byte
+			if err := rows.Scan(&created, &payload); err != nil {
+				return nil, err
+			}
+			at, err := time.Parse(layout, created)
+			if err != nil {
+				return nil, err
+			}
+			var raw map[string]any
+			if err := json.Unmarshal(payload, &raw); err != nil {
+				return nil, err
+			}
+			point := Point{Time: at.Truncate(time.Minute).UnixMilli(), Stats: Stats(raw)}
+			if n := len(history); n > 0 && history[n-1].Time == point.Time {
+				history[n-1] = point
+			} else {
+				history = append(history, point)
+			}
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+	} else {
+		values, err = m.Settings(ctx)
+		if err != nil {
+			return nil, err
+		}
 	}
 	rows, err := m.DB.QueryContext(ctx, "SELECT id,name,status,info,updated FROM systems WHERE name=?", "Cwl-Server")
 	if err != nil {
@@ -299,7 +348,10 @@ func (m *Manager) Monitoring(ctx context.Context) (map[string]any, error) {
 		if uptime, ok := details["u"]; ok {
 			publicInfo["u"] = uptime
 		}
-		recent := m.recent(id, values)
+		recent := history
+		if !historical {
+			recent = m.recent(id, values)
+		}
 		var at any
 		for _, format := range []string{time.RFC3339Nano, "2006-01-02 15:04:05.999Z", "2006-01-02 15:04:05.999"} {
 			if date, err := time.Parse(format, updated); err == nil {
@@ -314,5 +366,5 @@ func (m *Manager) Monitoring(ctx context.Context) (map[string]any, error) {
 		}
 		systems = append(systems, map[string]any{"id": id, "name": name, "status": status, "updated": at, "info": publicInfo, "current": current, "history": recent})
 	}
-	return map[string]any{"range": "1m", "generatedAt": time.Now().UnixMilli(), "systems": systems}, rows.Err()
+	return map[string]any{"range": rangeName, "generatedAt": now.UnixMilli(), "systems": systems}, rows.Err()
 }

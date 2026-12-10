@@ -12,7 +12,11 @@ func (s *Server) siteMonitoring(w http.ResponseWriter, r *http.Request, path str
 			JSON(w, 503, map[string]string{"error": "监控数据暂时不可用"})
 			return
 		}
-		value, err := s.Monitoring.Monitoring(r.Context())
+		snapshot := s.Monitoring.Monitoring
+		if r.URL.Query().Get("range") == "30m" {
+			snapshot = s.Monitoring.MinuteHistory
+		}
+		value, err := snapshot(r.Context())
 		if err != nil {
 			s.fail(w, err)
 			return

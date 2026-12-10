@@ -1,4 +1,4 @@
-import {observationTimeline,observationGap} from "./observatoryTimeline"
+import {observationTimeline,minute} from "./observatoryTimeline"
 import {serviceIcon} from '../../util/serviceIcons'
 import {navigationIcon} from './navigationIcon'
 import {readSiteSession} from './siteSession'
@@ -24,7 +24,7 @@ const trendColors:Record<string,string[]>={
 }
 const element=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',className='')=>{const node=document.createElement(tag);node.textContent=text;node.className=className;return node}
 const selectedSeries=new Map<string,string>()
-const chartUpdates=new WeakMap<HTMLElement,(metric:Metric,history:Point[],current:Record<string,any>)=>void>()
+const chartUpdates=new WeakMap<HTMLElement,(metric:Metric,history:Point[],current:Record<string,any>,now?:number)=>void>()
 const pathAnimations=new WeakMap<SVGPathElement,number>()
 function animateMetric(label:HTMLElement,value:number|undefined,unit:string){
  const text=formatMetric(value,unit),before=label.dataset.metricText||''
@@ -67,7 +67,7 @@ function seriesColor(metric:Metric,index:number){
  const colors=trendColors[metric.id]
  return key?`var(--observatory-line-${key})`:colors?`var(--observatory-line-${colors[index%colors.length]})`:palette[index%palette.length]
 }
-function chart(metric:Metric,history:Point[],current:Record<string,any>){
+function chart(metric:Metric,history:Point[],current:Record<string,any>,now?:number){
  const card=element('section','','observatory-chart'),heading=element('header'),name=element('h3',metric.title),latest=element('strong'),plot=element('div','','observatory-plot'),legend=element('div','','observatory-legend'),ticks=element('div','','observatory-time-axis')
  const svg=document.createElementNS(svgNS,'svg');svg.setAttribute('viewBox','0 0 600 140');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('role','img');svg.setAttribute('aria-label',metric.title+'历史趋势')
  const path=(tag:string,attrs:Record<string,string>)=>{const node=document.createElementNS(svgNS,tag);for(const[key,v]of Object.entries(attrs))node.setAttribute(key,v);svg.append(node);return node}
@@ -82,7 +82,7 @@ function chart(metric:Metric,history:Point[],current:Record<string,any>){
  const areaObservers:MutationObserver[]=[]
  let drawingSamples:Point[]=[]
  let hoverFraction:number|undefined
- let start=0,end=1,timeRange=1,scaleMin=0,scaleMax=0,firstLiveSample:number|undefined
+ let start=0,end=1,timeRange=1,scaleMin=0,scaleMax=0
  const paint=()=>{
   const selected=selectedSeries.get(metric.id),active=metric.series.findIndex(series=>series.label===selected)
   metric.series.forEach((series,index)=>{
@@ -94,16 +94,14 @@ function chart(metric:Metric,history:Point[],current:Record<string,any>){
   const index=Math.max(0,active);animateMetric(latest,metric.series[index]?.read(current),metric.series[index]?.unit??metric.unit);latest.style.color=metric.series.length?seriesColor(metric,index):''
  }
  const choose=(label:string)=>{if(selectedSeries.get(metric.id)===label)selectedSeries.delete(metric.id);else selectedSeries.set(metric.id,label);paint()}
- const update=(nextMetric:Metric,nextHistory:Point[],nextCurrent:Record<string,any>)=>{
+ const update=(nextMetric:Metric,nextHistory:Point[],nextCurrent:Record<string,any>,generatedAt=Date.now())=>{
   const previousHistory=history,previousEnd=end,previousStart=start,previousRange=timeRange
   metric=nextMetric;history=nextHistory;current=nextCurrent
   name.textContent=metric.title
   end=history.at(-1)?.time||Date.now()
-  // Drop a disconnected segment and fit the first new batch to the entire plot.
-  const timeline=observationTimeline(history,firstLiveSample,previousEnd)
-  if(!metric.dimension){history=timeline.history;firstLiveSample=timeline.first;end=timeline.end;start=timeline.start;timeRange=timeline.range}
+  if(!metric.dimension){const timeline=observationTimeline(generatedAt);end=timeline.end;start=timeline.start;timeRange=timeline.range}
   if(metric.dimension){start=history[0]?.time||end;timeRange=Math.max(86400000,end-start);if(history.length===1){start=end-43200000;end+=43200000}}
-  const live=!metric.dimension&&!timeline.reset&&shapes.size>0&&previousHistory.length>0&&history.length>0&&end>=previousEnd&&end-previousEnd<=observationGap
+  const live=!metric.dimension&&shapes.size>0&&previousHistory.length>0&&history.length>0&&end>=previousEnd&&end-previousEnd<=minute
   const animate=live&&previousHistory.length>1
   const shift=animate?(start-previousStart)/previousRange*600:0,stretch=animate?timeRange/previousRange:1
   const samples=live?[...new Map([...drawingSamples,...history].map(point=>[point.time,point])).values()].sort((a,b)=>a.time-b.time):history
@@ -141,14 +139,15 @@ function chart(metric:Metric,history:Point[],current:Record<string,any>){
    const color=seriesColor(metric,index);shape.line.setAttribute('stroke',color);shape.area?.setAttribute('fill',color);shape.dot.setAttribute('fill',color);(shape.button.firstElementChild as HTMLElement).style.background=color
    const seriesMin=metric.id==='disk'&&series.unit==='%'?0:min,seriesSpan=metric.id==='disk'&&series.unit==='%'?100:span
    let d=''
-   for(const point of drawingHistory){const value=series.read(point.stats);if(value===undefined||!Number.isFinite(value)){d+=' ';continue}const x=(point.time-start)/timeRange*600,y=130-(value-seriesMin)/seriesSpan*120;d+=(d&&!d.endsWith(' ')?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)}
+   let previousTime:number|undefined
+   for(const point of drawingHistory){if(!metric.dimension&&previousTime!==undefined&&point.time-previousTime>minute)d+=' ';previousTime=point.time;const value=series.read(point.stats);if(value===undefined||!Number.isFinite(value)){d+=' ';continue}const x=(point.time-start)/timeRange*600,y=130-(value-seriesMin)/seriesSpan*120;d+=(d&&!d.endsWith(' ')?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)}
    animatePath(shape.line,d.trim(),shift,stretch);shape.dot.style.display='none'
    if(history.length===1){const value=series.read(history[0].stats);if(value!==undefined){shape.dot.setAttribute('cx',String((history[0].time-start)/timeRange*600));shape.dot.setAttribute('cy',String(130-(value-seriesMin)/seriesSpan*120));shape.dot.style.display=''}}
   })
   empty.hidden=!!history.length
   const tickLabel=(time:number)=>metric.dimension==='month'?new Date(time).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit'}):metric.dimension==='week'||timeRange>=86400000?new Date(time).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit'}):new Date(time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',...(timeRange<=120000?{second:'2-digit'} as const:{})})
-  const tickCount=metric.dimension?Math.min(2,history.length):Math.min(history.length,Math.max(2,Math.min(5,Math.floor((plot.clientWidth||320)/80))))
-  const tickTimes=Array.from({length:tickCount},(_,i)=>tickCount===1?history[0].time:metric.dimension?history[i===0?0:history.length-1].time:history[Math.round(i*(history.length-1)/(tickCount-1))].time)
+  const tickCount=metric.dimension?Math.min(2,history.length):Math.max(2,Math.min(5,Math.floor((plot.clientWidth||320)/80)))
+  const tickTimes=Array.from({length:tickCount},(_,i)=>tickCount===1?history[0].time:metric.dimension?history[i===0?0:history.length-1].time:start+Math.round(i*timeRange/(tickCount-1)/minute)*minute)
   ticks.style.justifyContent=tickCount===1?'center':''
   ticks.replaceChildren(...tickTimes.map(time=>element('span',tickLabel(time))));tooltip.hidden=true;cursor.style.display='none';paint()
   if(hoverFraction!==undefined)inspectFraction(hoverFraction)
@@ -174,7 +173,7 @@ function chart(metric:Metric,history:Point[],current:Record<string,any>){
  }
  plot.addEventListener('pointermove',inspect);plot.addEventListener('pointerdown',inspect);plot.addEventListener('pointerleave',()=>{hoverFraction=undefined;tooltip.hidden=true;cursor.style.display='none'})
  window.addCleanup(()=>{areaObservers.forEach(observer=>observer.disconnect());for(const shape of shapes.values()){const frame=pathAnimations.get(shape.line);if(frame)cancelAnimationFrame(frame)}})
- update(metric,history,current);chartUpdates.set(card,update);return card
+ update(metric,history,current,now);chartUpdates.set(card,update);return card
 }
 const clock=(seconds:number)=>{if(!Number.isFinite(seconds))return '—';seconds=Math.max(0,Math.floor(seconds));const days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60);return `${days?days+' 天 ':''}${hours} 小时 ${minutes} 分`}
 const visitorMetrics:Metric[]=[
@@ -204,7 +203,7 @@ document.addEventListener('nav',()=>{
   showLoginDialog(auth);get('auth-open')?.setAttribute('aria-expanded','true')
   prepareLogin()
  }
- let data:Snapshot|undefined,authenticated=false,observationStartedAt:number|undefined,identityRevision=0
+ let data:Snapshot|undefined,authenticated=false,identityRevision=0
  let visitorData:{dimension:'week'|'month';points:{period:string;count:number}[];total:number}|undefined,visitorError=false,visitorTimer:ReturnType<typeof setTimeout>|undefined
  const drawVisitorTrend=()=>{
   const plots=content.querySelector<HTMLElement>('.observatory-charts');if(!plots||!content.hasAttribute('data-observatory-live'))return
@@ -387,8 +386,8 @@ document.addEventListener('nav',()=>{
   const temperatureSeries=Object.entries(temperatureNames).filter(([key])=>[host.current,...host.history.map(point=>point.stats)].some(stats=>typeof stats.temperatures?.[key]==='number')).map(([key,label])=>({label,read:(stats:Record<string,any>)=>stats.temperatures?.[key]}))
   visitorMetrics.map(metric=>metric.id==='temperature'&&temperatureSeries.length?{...metric,series:temperatureSeries}:metric.id==='resources'?{...metric,series:metric.series.filter(series=>series.label!=='GPU'||[host.current,...host.history.map(point=>point.stats)].some(stats=>typeof stats.gpu==='number'))}:metric).forEach((metric,index)=>{
    const existing=plots!.querySelector<HTMLElement>(`[data-metric="${metric.id}"]`)
-   if(existing){chartUpdates.get(existing)?.(metric,host.history,host.current);return}
-   const card=chart(metric,host.history,host.current);card.dataset.metric=metric.id;card.insertBefore(element('p',descriptions[index],'observatory-chart-description'),card.querySelector('.observatory-chart-scale,.observatory-plot'));plots!.append(card)
+   if(existing){chartUpdates.get(existing)?.(metric,host.history,host.current,data!.generatedAt);return}
+   const card=chart(metric,host.history,host.current,data!.generatedAt);card.dataset.metric=metric.id;card.insertBefore(element('p',descriptions[index],'observatory-chart-description'),card.querySelector('.observatory-chart-scale,.observatory-plot'));plots!.append(card)
   })
   drawVisitorTrend()
   identity()
@@ -399,9 +398,7 @@ document.addEventListener('nav',()=>{
   if(signal.aborted||document.hidden||request&&!request.signal.aborted)return
   clearTimeout(poll);const own=request=new AbortController(),revision=identityRevision
   try{
-    const next:Snapshot=await api('/observatory?range=1m',{signal:own.signal});if(signal.aborted||own.signal.aborted)return
-    observationStartedAt??=next.generatedAt
-    for(const host of next.systems)host.history=host.history.filter(point=>point.time>=observationStartedAt!)
+    const next:Snapshot=await api('/observatory?range=30m',{signal:own.signal});if(signal.aborted||own.signal.aborted)return
     data=next;if(revision===identityRevision)resolveIdentity(next.authenticated);render()
    status.textContent='';status.hidden=true;status.classList.remove('is-error')
   }catch{if(!signal.aborted&&!own.signal.aborted){
@@ -411,7 +408,7 @@ document.addEventListener('nav',()=>{
   }}
   finally{
    if(request===own)request=undefined
-   if(!signal.aborted&&!own.signal.aborted&&!document.hidden)poll=setTimeout(()=>void load(),2000)
+   if(!signal.aborted&&!own.signal.aborted&&!document.hidden)poll=setTimeout(()=>void load(),minute)
   }
  }
  const compact=matchMedia('(max-width:1199px)'),launch=document.querySelector<HTMLButtonElement>('[data-observatory-tools-open]'),toolsPanel=document.querySelector<HTMLDialogElement>('[data-observatory-tools-panel]')

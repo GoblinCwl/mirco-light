@@ -195,3 +195,31 @@ func TestBeszelUnavailableFallsBackToConfiguredHTTPServices(t *testing.T) {
 		}
 	}
 }
+
+func TestMinuteHistoryUsesStoredPublicSamples(t *testing.T) {
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "history.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	_, err = db.Exec(`CREATE TABLE systems(id TEXT,name TEXT,status TEXT,info TEXT,updated TEXT);
+		CREATE TABLE system_stats(system TEXT,type TEXT,created TEXT,stats TEXT);
+		INSERT INTO systems VALUES('host','Cwl-Server','up','{"u":123}','');
+		INSERT INTO system_stats VALUES
+		('host','1m',strftime('%Y-%m-%d %H:%M:%fZ','now','-3 minutes'),'{"cpu":3}'),
+		('host','1m',strftime('%Y-%m-%d %H:%M:%fZ','now','-1 minute'),'{"cpu":5,"private":"secret"}'),
+		('host','1m',strftime('%Y-%m-%d %H:%M:%fZ','now','-31 minutes'),'{"cpu":8}'),
+		('host','10m',strftime('%Y-%m-%d %H:%M:%fZ','now'),'{"cpu":9}')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := (&Manager{DB: db}).MinuteHistory(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := result["systems"].([]map[string]any)[0]
+	points := host["history"].([]Point)
+	if result["range"] != "30m" || len(points) != 2 || points[1].Time-points[0].Time != 120000 || points[1].Time%60000 != 0 || host["current"].(map[string]any)["cpu"] != float64(5) || len(points[1].Stats) != 1 {
+		t.Fatal(result)
+	}
+}
