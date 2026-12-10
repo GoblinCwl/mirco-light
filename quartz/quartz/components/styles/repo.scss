@@ -54,6 +54,7 @@ body[data-slug^="Repo/"] {
     &[hidden] { display: none; }
     overflow: hidden;
   }
+  .repo-release-loading .drive-loading { @include driveLoading.spinner; }
   .repo-skeleton {
     display: grid; align-content: center; gap: .75rem;
     padding: 1rem; height: 9rem;
@@ -61,7 +62,6 @@ body[data-slug^="Repo/"] {
     i:nth-child(2) { width: 82%; }
     i:last-child { width: 45%; }
     &[data-view="commits"] i { height: 1.15rem; border-inline-start: 1.15rem solid var(--gray); }
-    &[data-view="releases"] i:first-child { width: 25%; height: .9rem; }
     @media (prefers-reduced-motion: no-preference) { i { animation: repo-skeleton-pulse 1.4s ease-in-out infinite alternate; } }
   }
   @keyframes repo-skeleton-pulse { from { opacity: .45; } to { opacity: .9; } }

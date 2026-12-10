@@ -33,9 +33,12 @@ const closeIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const downloadIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>'
 const bytes = (value: number) => value > 1048576 ? `${(value / 1048576).toFixed(1)} MiB` : `${Math.max(1, Math.round(value / 1024))} KiB`
 const message = (text: string) => `<div class="repo-empty">${icons.repo}<p>${e(text)}</p></div>`
-function tabSkeleton(tab: string) {
-  const label = tab === "commits" ? "提交记录" : tab === "releases" ? "发布版本" : "代码"
-  return `<div class="repo-skeleton" data-view="${tab === "commits" || tab === "releases" ? tab : "code"}" role="status" aria-label="正在读取${label}"><i></i><i></i><i></i></div>`
+function tabLoading(tab: string) {
+  if (tab === "releases") {
+    return '<div class="repo-empty repo-release-loading" role="status"><span class="drive-loading" aria-hidden="true"><i></i></span><p>正在读取发布版本</p></div>'
+  }
+  const label = tab === "commits" ? "提交记录" : "代码"
+  return `<div class="repo-skeleton" data-view="${tab === "commits" ? tab : "code"}" role="status" aria-label="正在读取${label}"><i></i><i></i><i></i></div>`
 }
 
 const loading = () => '<div class="repo-inline-loading" role="status" aria-label="正在读取"></div>'
@@ -157,14 +160,14 @@ document.addEventListener("nav", () => {
         indicator.removeAttribute("data-repo-view-loading")
         indicator.hidden = false
         indicator.classList.add("repo-page-loading")
-        indicator.innerHTML = tabSkeleton(targetTab)
+        indicator.innerHTML = tabLoading(targetTab)
         list.append(indicator)
       }
       const changingTab = pending && !(paging && list) && (targetTab !== (root.dataset.repoRenderedTab || "code") || targetTab === "releases" || targetTab === "commits")
       stage?.classList.toggle("is-loading", changingTab)
       if (overlay) {
         overlay.hidden = !changingTab
-        if (changingTab) overlay.innerHTML = tabSkeleton(targetTab)
+        if (changingTab) overlay.innerHTML = tabLoading(targetTab)
         if (changingTab) frame.querySelector("[data-repo-initial-loading]")?.remove()
       }
       if (!pending) frame.querySelector("[data-repo-initial-loading]")?.remove()
@@ -274,7 +277,7 @@ async function renderRepo(root: HTMLElement, signal: AbortSignal, readmeState: R
     showGraph(info.name)
     const retainedShell = root.dataset.repoName === info.name && Boolean(root.querySelector("[data-repo-content]"))
     if (!retainedShell) {
-      root.innerHTML = `<nav class="repo-tabs" aria-label="仓库内容">${[["code", "代码"], ["commits", "提交记录"], ["releases", "发布版本"]].map(([tab, title]) => `<a href="${e(repoHref(info.name, { ref: route.ref, tab: tab === "code" ? undefined : tab }))}" class="${route.tab === tab ? "is-active" : ""}" data-no-popover="true">${tab === "code" ? icons.code : tab === "commits" ? icons.history : icons.tag}<span>${e(title)}</span></a>`).join("")}<div class="repo-origin"><label class="repo-ref-select">${icons.branch}<span class="repo-ref-name" aria-hidden="true"></span><select data-repo-ref aria-label="选择分支或标签">${info.branches.map(b => `<option value="${e("refs/heads/" + b)}" ${b === ref || "refs/heads/" + b === ref ? "selected" : ""}>${e(b)}</option>`).join("")}${info.tags.map(t => `<option value="${e("refs/tags/" + t)}" ${"refs/tags/" + t === ref || t === ref && !info.branches.includes(ref) ? "selected" : ""}>标签 · ${e(t)}</option>`).join("")}${!info.branches.some(b => b === ref || "refs/heads/" + b === ref) && !info.tags.some(t => t === ref || "refs/tags/" + t === ref) ? `<option selected value="${e(ref)}">${e(ref.slice(0, 12))}</option>` : ""}</select></label><div data-repo-languages></div><a class="repo-source-link" href="${e(info.githubUrl)}" target="_blank" rel="noopener noreferrer" data-router-ignore="true" data-no-popover="true" title="前往原仓库" aria-label="前往 GitHub 原仓库"><span>GitHub</span>${externalLink}</a></div></nav><div class="repo-view-stage is-loading"><div data-repo-content></div><div class="repo-view-loading" data-repo-view-loading>${tabSkeleton(route.tab)}</div></div><section class="repo-readme" data-readme-panel hidden></section>`
+      root.innerHTML = `<nav class="repo-tabs" aria-label="仓库内容">${[["code", "代码"], ["commits", "提交记录"], ["releases", "发布版本"]].map(([tab, title]) => `<a href="${e(repoHref(info.name, { ref: route.ref, tab: tab === "code" ? undefined : tab }))}" class="${route.tab === tab ? "is-active" : ""}" data-no-popover="true">${tab === "code" ? icons.code : tab === "commits" ? icons.history : icons.tag}<span>${e(title)}</span></a>`).join("")}<div class="repo-origin"><label class="repo-ref-select">${icons.branch}<span class="repo-ref-name" aria-hidden="true"></span><select data-repo-ref aria-label="选择分支或标签">${info.branches.map(b => `<option value="${e("refs/heads/" + b)}" ${b === ref || "refs/heads/" + b === ref ? "selected" : ""}>${e(b)}</option>`).join("")}${info.tags.map(t => `<option value="${e("refs/tags/" + t)}" ${"refs/tags/" + t === ref || t === ref && !info.branches.includes(ref) ? "selected" : ""}>标签 · ${e(t)}</option>`).join("")}${!info.branches.some(b => b === ref || "refs/heads/" + b === ref) && !info.tags.some(t => t === ref || "refs/tags/" + t === ref) ? `<option selected value="${e(ref)}">${e(ref.slice(0, 12))}</option>` : ""}</select></label><div data-repo-languages></div><a class="repo-source-link" href="${e(info.githubUrl)}" target="_blank" rel="noopener noreferrer" data-router-ignore="true" data-no-popover="true" title="前往原仓库" aria-label="前往 GitHub 原仓库"><span>GitHub</span>${externalLink}</a></div></nav><div class="repo-view-stage is-loading"><div data-repo-content></div><div class="repo-view-loading" data-repo-view-loading>${tabLoading(route.tab)}</div></div><section class="repo-readme" data-readme-panel hidden></section>`
       root.dataset.repoName = info.name
     }
     const refSelect = root.querySelector<HTMLSelectElement>("[data-repo-ref]")!
