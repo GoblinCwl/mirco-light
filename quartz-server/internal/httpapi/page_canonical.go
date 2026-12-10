@@ -35,7 +35,7 @@ func (s *Server) serveProjectPage(w http.ResponseWriter, r *http.Request, sectio
 		out = append(out, `<meta name="robots" content="noindex" data-project-noindex=""/>`...)
 	}
 	body := page[end:]
-	if section == "Repo" && metadata.Title != "" {
+	if (section == "Repo" || section == "Video") && metadata.Title != "" {
 		// The catalog and detail routes share this Quartz shell. Replace only
 		// the heading and its copy-link label, preserving the nested link icon.
 		start := bytes.Index(body, []byte(`<span class="article-title-copy"`))

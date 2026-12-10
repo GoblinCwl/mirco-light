@@ -202,14 +202,20 @@ document.addEventListener("nav", () => {
       root.setAttribute("aria-busy", String(pending))
       if (!pending) frame.querySelector("[data-video-loading]")?.remove()
     },
-    render: async (_url, signal) => {
+    render: async (url, signal) => {
+      const nextVideo = videoRoute(url).bvid
+      const title = root.closest(".center")?.querySelector<HTMLElement>(".article-title")
+      if (title && nextVideo && title.dataset.videoId !== nextVideo && title.style.visibility === "visible") {
+        title.style.visibility = "hidden"
+      }
       try {
         const [library]=await Promise.all([readVideoLibrary(),readContentCatalog().catch(()=>undefined)])
         if (signal.aborted) return
-        const {route,video,group}=resolveVideoPage(library,new URL(location.href))
+        const {route,video,group}=resolveVideoPage(library,url)
         updateProjectCanonical(videoHref(route.bvid, route.bvid ? "" : group?.id))
         const aside=document.querySelector<HTMLElement>("[data-video-sidebar]")!
         heading(group, video, group && !video ? latestPageDate(collectionVideos(library, group).map(item => item.publishedAt)) : null, video ? [...videoTagsByBvid(library).get(video.bvid) || []] : [])
+        if (title) title.dataset.videoId = route.bvid
         updateWorkMetadata(document.title, video ? video.description : group?.description || "视频创作与系列记录", video ? {
           "@type": "VideoObject", name: video.title, thumbnailUrl: video.cover || undefined,
           uploadDate: video.publishedAt || undefined, duration: video.duration > 0 ? `PT${video.duration}S` : undefined,
