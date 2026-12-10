@@ -466,6 +466,7 @@ const tryLoadArtalk = async () => {
         lang: lang,
         darkMode: isCurrentlyDark,
         useBackendConf: useBackendConf,
+        flatMode: false,
         pagination: { readMore: true, autoLoad: true },
         listFetchParamsModifier: (params: { sort_by?: string }) => { params.sort_by = "vote" },
         avatarURLBuilder: (comment: { email_encrypted?: string; nick?: string; badge_name?: string }) =>
