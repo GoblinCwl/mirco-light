@@ -9,7 +9,7 @@ import OverflowListFactory from "./OverflowList"
 import { concatenateResources } from "../util/resources"
 
 let numTocs = 0
-export default (() => {
+export default ((opts?: { dynamic?: boolean }) => {
   const { OverflowList, overflowListAfterDOMLoaded } = OverflowListFactory()
   const TableOfContents: QuartzComponent = ({
     fileData,
@@ -17,7 +17,7 @@ export default (() => {
     cfg,
   }: QuartzComponentProps) => {
     if (fileData.slug === "index") return null
-    if (!fileData.toc) {
+    if (!fileData.toc && !opts?.dynamic) {
       return null
     }
 
@@ -55,7 +55,7 @@ export default (() => {
         <OverflowList
           id={id}
           class={`${fileData.collapseToc ? "collapsed " : ""}toc-content`}>
-          {fileData.toc.map((tocEntry) => (
+          {fileData.toc?.map((tocEntry) => (
             <li key={tocEntry.slug} class={`depth-${tocEntry.depth}`}>
               <a href={`#${tocEntry.slug}`} data-for={tocEntry.slug}>
                 {tocEntry.text}

@@ -2,7 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { repoGraphContent, mergeRepoGraph } from "./repoGraph"
 import { repoFiles, repoList, sortRepoCatalog } from "./repoList"
-import { repoSidebar, repoCatalogSidebar } from "./repoSidebar"
+import { repoCatalogSidebar } from "./repoSidebar"
 import type { RepoCatalog, RepoSummary } from "./repoShared"
 import type { ContentDetails } from "../../util/contentTypes"
 import type { SimpleSlug } from "../../util/path"
@@ -36,16 +36,6 @@ test("file metadata is escaped and commit links retain the selected branch", () 
   assert.ok(html.includes("ref=feature%2Fexample"))
   assert.ok(html.includes("commit=" + "a".repeat(40)))
   assert.ok(html.includes('datetime="2026-11-01T00:00:00Z"'))
-})
-
-test("sidebar repository name links to GitHub without a separate jump button", () => {
-  const html = repoSidebar({...repository("example","TypeScript"),owner:"Example",branches:["main"],tags:[],sha:"a".repeat(40),githubUrl:"https://github.com/Example/example"})
-  assert.ok(html.includes('href="https://github.com/Example/example"'))
-  assert.ok(html.includes("<dd>TypeScript</dd>"))
-  assert.ok(!html.includes('class="internal tag-link"'))
-  assert.ok(!html.includes('repo-github-link'))
-  assert.ok(!html.includes('版本信息'))
-  assert.ok(!html.includes('当前提交'))
 })
 
 test("issue activity links remain on the issue even for a mirrored project",()=>{

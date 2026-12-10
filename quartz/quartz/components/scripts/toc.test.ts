@@ -2,7 +2,13 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
-import {transformSync} from 'esbuild'
+import {buildSync, transformSync} from 'esbuild'
+import {fileURLToPath} from 'node:url'
+
+const articleScript = buildSync({
+ entryPoints:[fileURLToPath(new URL('./toc.inline.ts', import.meta.url))],
+ bundle:true, format:'iife', write:false,
+}).outputFiles[0].text
 
 test('the last visible heading is the only scroll target and repeated scroll events do not restart it',()=>{
  const calls:number[]=[]
@@ -12,7 +18,7 @@ test('the last visible heading is the only scroll target and repeated scroll eve
  const doc=Object.assign(new EventTarget(),{getElementsByClassName:()=>[],querySelectorAll:(selector:string)=>selector.startsWith('h1')?headers:entries})
  const cleanup:(()=>void)[]=[],frames:(()=>void)[]=[]
  const window=Object.assign(new EventTarget(),{innerHeight:800,addCleanup:(fn:()=>void)=>cleanup.push(fn)})
- const source=transformSync(readFileSync(new URL('./toc.inline.ts',import.meta.url),'utf8'),{loader:'ts'}).code
+ const source=articleScript
  runInNewContext(source,{document:doc,window,requestAnimationFrame:(fn:()=>void)=>{frames.push(fn);return frames.length},cancelAnimationFrame(){}})
  doc.dispatchEvent(new Event('nav'))
  assert.deepEqual(calls,[280],'only the last visible heading should be revealed')
@@ -33,7 +39,7 @@ for (const encrypted of [false, true]) {
   const toc = { querySelectorAll: () => entries }
   const doc = Object.assign(new EventTarget(), { getElementById: () => toc, getElementsByClassName: () => [], querySelectorAll: (selector: string) => selector.startsWith('h1') ? headers : entries })
   const window = Object.assign(new EventTarget(), { innerHeight: 800, addCleanup: (fn: () => void) => cleanup.push(fn) })
-  let source = readFileSync(new URL(encrypted ? './_decrypt.inline.ts' : './toc.inline.ts', import.meta.url), 'utf8')
+  let source = encrypted ? readFileSync(new URL('./_decrypt.inline.ts', import.meta.url), 'utf8') : articleScript
   if (encrypted) source = 'let decryptedTocTrackingCleanup;\n' + source.slice(source.indexOf('function revealTocEntry('), source.indexOf('async function loadEncryptedPayload(')) + '\nsetupDecryptedTocTracking();'
   runInNewContext(transformSync(source, { loader: 'ts' }).code, { document: doc, window, requestAnimationFrame() { return 1 }, cancelAnimationFrame() {} })
   if (!encrypted) doc.dispatchEvent(new Event('nav'))

@@ -112,6 +112,7 @@ const config: QuartzConfig = {
       Plugin.Assets(),
       Plugin.Static({ ignorePatterns: [] }),
       Plugin.KatexResources(),
+      Plugin.ReadmeRenderer(),
       Plugin.Favicon(),
       Plugin.NotFoundPage(),
       // Comment out CustomOgImages to speed up build time

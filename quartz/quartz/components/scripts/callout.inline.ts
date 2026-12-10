@@ -7,10 +7,8 @@ function toggleCallout(this: HTMLElement) {
   content.style.gridTemplateRows = collapsed ? "0fr" : "1fr"
 }
 
-function setupCallout() {
-  const collapsible = document.getElementsByClassName(
-    `callout is-collapsible`,
-  ) as HTMLCollectionOf<HTMLElement>
+function setupCallout(root: ParentNode = document) {
+  const collapsible = root.querySelectorAll<HTMLElement>(".callout.is-collapsible")
   for (const div of collapsible) {
     const title = div.getElementsByClassName("callout-title")[0] as HTMLElement
     const content = div.getElementsByClassName("callout-content")[0] as HTMLElement
@@ -25,4 +23,5 @@ function setupCallout() {
   }
 }
 
-document.addEventListener("nav", setupCallout)
+document.addEventListener("nav", () => setupCallout())
+document.addEventListener("repo-readme-ready", event => setupCallout((event as CustomEvent<HTMLElement>).detail))

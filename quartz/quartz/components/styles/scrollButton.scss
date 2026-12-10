@@ -32,6 +32,12 @@
       background: var(--highlight);
       border-color: var(--lightgray);
     }
+    &:is(#scroll-top, #scroll-bottom) {
+      background-color: var(--light);
+      &:hover {
+        background-image: linear-gradient(var(--highlight), var(--highlight));
+      }
+    }
     &:focus-visible {
       color: var(--secondary);
       outline: 2px solid var(--secondary);

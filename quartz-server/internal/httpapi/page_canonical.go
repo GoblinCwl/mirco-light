@@ -34,7 +34,29 @@ func (s *Server) serveProjectPage(w http.ResponseWriter, r *http.Request, sectio
 	if noindex {
 		out = append(out, `<meta name="robots" content="noindex" data-project-noindex=""/>`...)
 	}
-	out = append(out, page[end:]...)
+	body := page[end:]
+	if section == "Repo" && metadata.Title != "" {
+		// The catalog and detail routes share this Quartz shell. Replace only
+		// the heading and its copy-link label, preserving the nested link icon.
+		start := bytes.Index(body, []byte(`<span class="article-title-copy"`))
+		if start >= 0 {
+			labelEnd := bytes.IndexByte(body[start:], '>')
+			if labelEnd >= 0 {
+				textStart := start + labelEnd + 1
+				textEnd := bytes.IndexByte(body[textStart:], '<')
+				if textEnd > 0 {
+					original := body[textStart : textStart+textEnd]
+					title := []byte(html.EscapeString(metadata.Title))
+					out = append(out, body[:start]...)
+					label := bytes.Replace(body[start:textStart], append([]byte("复制文章链接："), original...), append([]byte("复制文章链接："), title...), 1)
+					out = append(out, label...)
+					out = append(out, title...)
+					body = body[textStart+textEnd:]
+				}
+			}
+		}
+	}
+	out = append(out, body...)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(out))
 }

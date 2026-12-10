@@ -1,3 +1,4 @@
+import TableOfContents from "../TableOfContents"
 import Backlinks from "../Backlinks"
 import dialogStyle from "../styles/driveOperations.scss"
 // @ts-ignore
@@ -11,13 +12,14 @@ import directorySort from "../scripts/directorySort.inline"
 import { concatenateResources } from "../../util/resources"
 import Graph from "../Graph"
 
+const ReadmeToc = TableOfContents({ dynamic:true })
 const RepoGraph = Graph()
 const ProjectBacklinks = Backlinks({panel:true})
 export const RepoSidebar: QuartzComponent = (props) => <aside class="repo-aside">
   <section class="repo-local-graph" data-repo-graph hidden><RepoGraph {...props} /></section>
-  <div data-repo-aside /><ProjectBacklinks {...props} />
+  <div data-repo-aside /><template data-readme-toc-template><ReadmeToc {...props} /></template><div data-readme-toc hidden /><ProjectBacklinks {...props} />
 </aside>
-RepoSidebar.css = [RepoGraph.css,ProjectBacklinks.css].flat().filter(Boolean) as string[]
+RepoSidebar.css = [ReadmeToc.css,RepoGraph.css,ProjectBacklinks.css].flat().filter(Boolean) as string[]
 RepoSidebar.afterDOMLoaded = concatenateResources(RepoGraph.afterDOMLoaded,ProjectBacklinks.afterDOMLoaded)
 
 export default (() => {

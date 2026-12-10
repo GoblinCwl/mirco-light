@@ -20,10 +20,10 @@
   scrollbar-width: none;
   scroll-behavior: auto;
   &::-webkit-scrollbar { display: none; }
-  &[data-breadcrumb-clipped] {
+}
+:is(.breadcrumb-container, .repo-path-scroll)[data-breadcrumb-clipped] {
     -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem);
     mask-image: linear-gradient(to right, transparent, #000 3rem);
-  }
 }
 .breadcrumb-element {
   display: flex;
