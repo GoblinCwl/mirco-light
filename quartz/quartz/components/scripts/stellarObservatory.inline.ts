@@ -1,3 +1,4 @@
+import { observatorySummary } from './observatorySummary'
 import {observationTimeline,minute} from "./observatoryTimeline"
 import {serviceIcon} from '../../util/serviceIcons'
 import {navigationIcon} from './navigationIcon'
@@ -9,9 +10,9 @@ import { showSiteDialog, closeSiteDialog } from './siteDialog'
 import { showPasswordToast } from './passwordFeedback'
 import { setupDockedButton } from './dockedButton'
 import { setupObservatoryLayout } from './observatoryLayout'
-import { formatMetric, type Host, type Metric, type Point } from './observatoryMetrics'
+import { formatCapacity, minuteAverage, formatMetric, type Host, type Metric, type Point } from './observatoryMetrics'
 import { simplifySlug, type FullSlug } from '../../util/path'
-type Snapshot={range:string;generatedAt:number;authenticated:boolean;systems:Host[]}
+type Snapshot={range:string;generatedAt:number;authenticated:boolean;friendInspection?:{healthy:number;checked:number};systems:Host[]}
 const svgNS='http://www.w3.org/2000/svg'
 const palette=['var(--secondary)','#79a6ad','#b69e6c','#9e91b5','#8ca286','#bd858d','#738bad','#b7957d']
 const trendColors:Record<string,string[]>={
@@ -19,15 +20,15 @@ const trendColors:Record<string,string[]>={
  network:['cyan','orange'],
  load:['green','blue','pink'],
  temperature:['coral','gold','violet','pink','cyan','green'],
- disk:['gold','blue','pink'],
- visitors:['cyan'],
+ disk:['blue','pink'],
+ visitors:['cyan','violet','gold'],
 }
 const element=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',className='')=>{const node=document.createElement(tag);node.textContent=text;node.className=className;return node}
 const selectedSeries=new Map<string,string>()
 const chartUpdates=new WeakMap<HTMLElement,(metric:Metric,history:Point[],current:Record<string,any>,now?:number)=>void>()
 const pathAnimations=new WeakMap<SVGPathElement,number>()
-function animateMetric(label:HTMLElement,value:number|undefined,unit:string){
- const text=formatMetric(value,unit),before=label.dataset.metricText||''
+function animateMetric(label:HTMLElement,text:string){
+ const before=label.dataset.metricText||''
  if(before===text)return
  label.dataset.metricText=text;label.setAttribute('aria-label',text)
  const numeric=text.match(/^([\d.,-]+)(.*)$/),previous=before.match(/^([\d.,-]+)(.*)$/)
@@ -57,7 +58,7 @@ function animatePath(path:SVGPathElement,next:string,offset=0,scale=1){
   if(!path.isConnected)return
   // Constant-speed movement avoids a quick shove followed by a long stop.
   const progress=Math.min(1,(time-start)/680),shift=offset*(1-progress),stretch=1+(scale-1)*(1-progress)
-  path.setAttribute('d',progress===1?next:next.replace(/([ML])(-?[\d.]+) (-?[\d.]+)/g,(_,command,x,y)=>command+(Number(x)*stretch+shift).toFixed(2)+' '+y))
+  path.setAttribute('d',progress===1?next:next.replace(/(-?[\d.]+) (-?[\d.]+)/g,(_,x,y)=>(Number(x)*stretch+shift).toFixed(2)+' '+y))
   if(progress<1)pathAnimations.set(path,requestAnimationFrame(tick));else pathAnimations.delete(path)
  }
  tick(start)
@@ -76,13 +77,14 @@ function chart(metric:Metric,history:Point[],current:Record<string,any>,now?:num
  const tooltip=element('div','','observatory-tooltip'),empty=element('span','等待观测数据','observatory-no-history');tooltip.hidden=true
  heading.append(name,latest);plot.append(svg,empty,tooltip);card.append(heading,plot,ticks,legend)
  const filled=['resources','network','disk','visitors','cpu','memory','memory-percent'].includes(metric.id)
- const diskScale=metric.id==='disk'?element('div','','observatory-chart-scale'):undefined
- if(diskScale)card.insertBefore(diskScale,plot)
  const shapes=new Map<string,{line:SVGPathElement;area?:SVGPathElement;dot:SVGElement;button:HTMLButtonElement}>()
  const areaObservers:MutationObserver[]=[]
  let drawingSamples:Point[]=[]
  let hoverFraction:number|undefined
  let start=0,end=1,timeRange=1,scaleMin=0,scaleMax=0
+ let redrawTicks=()=>{}
+ const tickResize=new ResizeObserver(()=>redrawTicks());tickResize.observe(plot)
+ window.addCleanup(()=>tickResize.disconnect())
  const paint=()=>{
   const selected=selectedSeries.get(metric.id),active=metric.series.findIndex(series=>series.label===selected)
   metric.series.forEach((series,index)=>{
@@ -91,7 +93,11 @@ function chart(metric:Metric,history:Point[],current:Record<string,any>,now?:num
    for(const node of [shape.line,shape.area,shape.dot,shape.button].filter((node):node is SVGElement|HTMLButtonElement=>!!node))node.classList.toggle('is-muted',muted)
    shape.button.setAttribute('aria-pressed',String(active===index))
   })
-  const index=Math.max(0,active);animateMetric(latest,metric.series[index]?.read(current),metric.series[index]?.unit??metric.unit);latest.style.color=metric.series.length?seriesColor(metric,index):''
+  const index=Math.max(0,active),series=metric.series[index]
+  const value=series?(metric.dimension?current.dailyAverage:minuteAverage(history,series.read)):undefined
+  const formatted=formatMetric(value,metric.dimension?'颗/日':series?.unit??metric.unit)
+  animateMetric(latest,metric.dimension||formatted==='—'?formatted:formatted+'/30m')
+  latest.style.color=!metric.dimension&&metric.series.length?seriesColor(metric,index):''
  }
  const choose=(label:string)=>{if(selectedSeries.get(metric.id)===label)selectedSeries.delete(metric.id);else selectedSeries.set(metric.id,label);paint()}
  const update=(nextMetric:Metric,nextHistory:Point[],nextCurrent:Record<string,any>,generatedAt=Date.now())=>{
@@ -99,7 +105,7 @@ function chart(metric:Metric,history:Point[],current:Record<string,any>,now?:num
   metric=nextMetric;history=nextHistory;current=nextCurrent
   name.textContent=metric.title
   end=history.at(-1)?.time||Date.now()
-  if(!metric.dimension){const timeline=observationTimeline(generatedAt);end=timeline.end;start=timeline.start;timeRange=timeline.range}
+  if(!metric.dimension){const timeline=observationTimeline(history.at(-1)?.time ?? generatedAt);end=timeline.end;start=timeline.start;timeRange=timeline.range}
   if(metric.dimension){start=history[0]?.time||end;timeRange=Math.max(86400000,end-start);if(history.length===1){start=end-43200000;end+=43200000}}
   const live=!metric.dimension&&shapes.size>0&&previousHistory.length>0&&history.length>0&&end>=previousEnd&&end-previousEnd<=minute
   const animate=live&&previousHistory.length>1
@@ -112,7 +118,7 @@ function chart(metric:Metric,history:Point[],current:Record<string,any>,now?:num
   const drawingHistory=samples.slice(Math.max(0,firstVisible-1))
   const firstRetained=drawingHistory.findIndex(point=>point.time>=start)
   drawingSamples=drawingHistory.slice(Math.max(0,firstRetained-1))
-  const values=metric.series.filter(series=>metric.id!=='disk'||series.unit!=='%').flatMap(series=>drawingHistory.map(point=>series.read(point.stats)).filter((n):n is number=>typeof n==='number'&&Number.isFinite(n)))
+  const values=metric.series.flatMap(series=>drawingHistory.map(point=>series.read(point.stats)).filter((n):n is number=>typeof n==='number'&&Number.isFinite(n)))
   let observedMin=Math.min(0,...values),observedMax=Math.max(metric.max||0,...values,1)
   if(metric.id==='temperature'&&values.length){
    // Compare devices on one shared, readable scale rather than compressing
@@ -125,7 +131,6 @@ function chart(metric:Metric,history:Point[],current:Record<string,any>,now?:num
   scaleMax=live?Math.max(scaleMax,observedMax):observedMax
   const min=scaleMin
   const span=scaleMax-min||1
-  if(diskScale)diskScale.replaceChildren(element('span','使用率 0–100%'),element('span',`读写 0–${formatMetric(scaleMax,'B/s')}`))
   for(const[label,shape]of shapes)if(!metric.series.some(series=>series.label===label)){shape.line.remove();shape.area?.remove();shape.dot.remove();shape.button.remove();shapes.delete(label)}
   metric.series.forEach((series,index)=>{
    let shape=shapes.get(series.label)
@@ -133,23 +138,50 @@ function chart(metric:Metric,history:Point[],current:Record<string,any>,now?:num
     const line=path('path',{fill:'none','stroke-width':'2.2','vector-effect':'non-scaling-stroke',class:'observatory-series'}) as SVGPathElement,dot=path('circle',{r:'3',class:'observatory-series'}),button=element('button');button.type='button';button.title='突出 '+series.label+'，再次点击恢复全部';button.append(element('i'),document.createTextNode(series.label))
     for(const item of [line,dot,button])item.addEventListener('click',()=>choose(series.label))
     let area:SVGPathElement|undefined
-    if(filled){area=path('path',{class:'observatory-area'}) as SVGPathElement;svg.insertBefore(area,line);const fill=()=>{const d=line.getAttribute('d')||'';area!.setAttribute('d',d.split(/(?=M)/).filter(Boolean).map(segment=>{const points=[...segment.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)];return points.length?segment+`L${points.at(-1)![1]} 130L${points[0][1]} 130Z`:''}).join(''))};const observer=new MutationObserver(fill);observer.observe(line,{attributes:true,attributeFilter:['d']});areaObservers.push(observer)}
+    if(filled){area=path('path',{class:'observatory-area'}) as SVGPathElement;svg.insertBefore(area,line);const fill=()=>{const d=line.getAttribute('d')||'';area!.setAttribute('d',d.split(/(?=M)/).filter(Boolean).map(segment=>{const points=[...segment.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)];return points.length?segment+`L${points.at(-1)![1]} 130L${points[0][1]} 130Z`:''}).join(''))};const observer=new MutationObserver(fill);observer.observe(line,{attributes:true,attributeFilter:['d']});areaObservers.push(observer)}
+    // Keep shorter visitor windows in front while retaining the legend order.
+    if(metric.id==='visitors'&&index>0){
+     const shorter=shapes.get(metric.series[index-1].label)!
+     const anchor=shorter.area??shorter.line
+     if(area)svg.insertBefore(area,anchor)
+     svg.insertBefore(line,anchor)
+     svg.insertBefore(dot,anchor)
+    }
     legend.append(button);shape={line,area,dot,button};shapes.set(series.label,shape)
    }
    const color=seriesColor(metric,index);shape.line.setAttribute('stroke',color);shape.area?.setAttribute('fill',color);shape.dot.setAttribute('fill',color);(shape.button.firstElementChild as HTMLElement).style.background=color
-   const seriesMin=metric.id==='disk'&&series.unit==='%'?0:min,seriesSpan=metric.id==='disk'&&series.unit==='%'?100:span
    let d=''
    let previousTime:number|undefined
-   for(const point of drawingHistory){if(!metric.dimension&&previousTime!==undefined&&point.time-previousTime>minute)d+=' ';previousTime=point.time;const value=series.read(point.stats);if(value===undefined||!Number.isFinite(value)){d+=' ';continue}const x=(point.time-start)/timeRange*600,y=130-(value-seriesMin)/seriesSpan*120;d+=(d&&!d.endsWith(' ')?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)}
+   let previous:{x:number;y:number}|undefined
+   for(const point of drawingHistory){
+    if(!metric.dimension&&previousTime!==undefined&&point.time-previousTime>minute)previous=undefined
+    previousTime=point.time
+    const value=series.read(point.stats)
+    if(value===undefined||!Number.isFinite(value)){previous=undefined;continue}
+    const x=(point.time-start)/timeRange*600,y=130-(value-min)/span*120
+    if(previous){
+     const handle=(x-previous.x)*.25
+     d+=`C${(previous.x+handle).toFixed(2)} ${previous.y.toFixed(2)} ${(x-handle).toFixed(2)} ${y.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)}`
+    }else d+=`M${x.toFixed(2)} ${y.toFixed(2)}`
+    previous={x,y}
+   }
    animatePath(shape.line,d.trim(),shift,stretch);shape.dot.style.display='none'
-   if(history.length===1){const value=series.read(history[0].stats);if(value!==undefined){shape.dot.setAttribute('cx',String((history[0].time-start)/timeRange*600));shape.dot.setAttribute('cy',String(130-(value-seriesMin)/seriesSpan*120));shape.dot.style.display=''}}
+   if(history.length===1){const value=series.read(history[0].stats);if(value!==undefined){shape.dot.setAttribute('cx',String((history[0].time-start)/timeRange*600));shape.dot.setAttribute('cy',String(130-(value-min)/span*120));shape.dot.style.display=''}}
   })
   empty.hidden=!!history.length
-  const tickLabel=(time:number)=>metric.dimension==='month'?new Date(time).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit'}):metric.dimension==='week'||timeRange>=86400000?new Date(time).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit'}):new Date(time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',...(timeRange<=120000?{second:'2-digit'} as const:{})})
-  const tickCount=metric.dimension?Math.min(2,history.length):Math.max(2,Math.min(5,Math.floor((plot.clientWidth||320)/80)))
-  const tickTimes=Array.from({length:tickCount},(_,i)=>tickCount===1?history[0].time:metric.dimension?history[i===0?0:history.length-1].time:start+Math.round(i*timeRange/(tickCount-1)/minute)*minute)
-  ticks.style.justifyContent=tickCount===1?'center':''
-  ticks.replaceChildren(...tickTimes.map(time=>element('span',tickLabel(time))));tooltip.hidden=true;cursor.style.display='none';paint()
+  const tickLabel=(time:number)=>metric.dimension==='day'||timeRange>=86400000?new Date(time).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit'}):new Date(time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',...(timeRange<=120000?{second:'2-digit'} as const:{})})
+  const renderTicks=()=>{
+   const capacity=Math.max(2,Math.min(5,Math.floor((plot.clientWidth||320)/80)))
+   const day=86400000
+   const tickCount=metric.dimension?Math.min(capacity,history.length):capacity
+   const step=metric.dimension?day:minute
+   const tickTimes=Array.from({length:tickCount},(_,i)=>tickCount===1?history[0].time:start+Math.round(i*timeRange/(tickCount-1)/step)*step)
+   ticks.style.justifyContent=tickCount===1?'center':''
+   ticks.replaceChildren(...tickTimes.map(time=>element('span',tickLabel(time))))
+  }
+  redrawTicks=renderTicks
+  renderTicks()
+  tooltip.hidden=true;cursor.style.display='none';paint()
   if(hoverFraction!==undefined)inspectFraction(hoverFraction)
  }
  const inspectFraction=(fraction:number)=>{
@@ -176,10 +208,10 @@ function chart(metric:Metric,history:Point[],current:Record<string,any>,now?:num
  update(metric,history,current,now);chartUpdates.set(card,update);return card
 }
 const clock=(seconds:number)=>{if(!Number.isFinite(seconds))return '—';seconds=Math.max(0,Math.floor(seconds));const days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60);return `${days?days+' 天 ':''}${hours} 小时 ${minutes} 分`}
-const visitorMetrics:Metric[]=[
+const hostMetrics:Metric[]=[
  {id:'resources',title:'资源使用',unit:'%',max:100,series:[{label:'CPU',read:s=>s.cpu},{label:'内存',read:s=>s.mp},{label:'GPU',read:s=>s.gpu}]},
  {id:'network',title:'网络流量',unit:'B/s',series:[{label:'上传',read:s=>s.b?.[0]??(typeof s.ns==='number'?s.ns*2**20:undefined)},{label:'下载',read:s=>s.b?.[1]??(typeof s.nr==='number'?s.nr*2**20:undefined)}]},
- {id:'disk',title:'磁盘使用',unit:'B/s',series:[{label:'使用率',unit:'%',read:s=>s.dp},{label:'读取',read:s=>s.dio?.[0]??undefined},{label:'写入',read:s=>s.dio?.[1]??undefined}]},
+ {id:'disk',title:'磁盘读写',unit:'B/s',series:[{label:'读取',read:s=>s.dio?.[0]??undefined},{label:'写入',read:s=>s.dio?.[1]??undefined}]},
  {id:'temperature',title:'主机温度',unit:'°C',series:[{label:'温度',read:s=>s.temperature}]},
  {id:'load',title:'系统负载',unit:'',series:[{label:'1 分钟',read:s=>s.la?.[0]??undefined},{label:'5 分钟',read:s=>s.la?.[1]??undefined},{label:'15 分钟',read:s=>s.la?.[2]??undefined}]},
 ]
@@ -204,16 +236,18 @@ document.addEventListener('nav',()=>{
   prepareLogin()
  }
  let data:Snapshot|undefined,authenticated=false,identityRevision=0
- let visitorData:{dimension:'week'|'month';points:{period:string;count:number}[];total:number}|undefined,visitorError=false,visitorTimer:ReturnType<typeof setTimeout>|undefined
+ let visitorData:{points:{period:string;day:number;week:number;month:number}[];dailyAverage:number}|undefined,visitorError=false,visitorTimer:ReturnType<typeof setTimeout>|undefined
  const drawVisitorTrend=()=>{
   const plots=content.querySelector<HTMLElement>('.observatory-charts');if(!plots||!content.hasAttribute('data-observatory-live'))return
-  const dimension=visitorData?.dimension||'week',history:Point[]=(visitorData?.points||[]).map(point=>({time:Date.parse(point.period+(dimension==='month'?'-01':'')+'T00:00:00+08:00'),stats:{count:point.count,period:point.period}}))
-  const metric:Metric={id:'visitors',title:'来访彗星',unit:'颗',dimension,series:[{label:dimension==='month'?'月访客':'周访客',read:s=>s.count}]}
-  const description=visitorData?`按${dimension==='month'?'月':'周'}去重 · 最近最多 6 ${dimension==='month'?'个月':'周'}`:'正在读取彗星来访数据'
+  const history:Point[]=(visitorData?.points||[]).map(point=>({time:Date.parse(point.period+'T00:00:00+08:00'),stats:point}))
+  const metric:Metric={id:'visitors',title:'来访彗星',unit:'颗',dimension:'day',series:[
+   {label:'当日',read:s=>s.day},{label:'近 7 天',read:s=>s.week},{label:'近 1 个月',read:s=>s.month}
+  ]}
+  const description='按日、近一周与近一月统计去重访客'
   let card=plots.querySelector<HTMLElement>('[data-metric="visitors"]')
   const key=JSON.stringify([visitorData,visitorError])
   if(card?.dataset.visitorSignature===key)return
-  const aggregate={count:visitorData?.total}
+  const aggregate={dailyAverage:history.length?visitorData?.dailyAverage:undefined}
   if(card)chartUpdates.get(card)?.(metric,history,aggregate)
   else{card=chart(metric,history,aggregate);card.dataset.metric='visitors';card.insertBefore(element('p','','observatory-chart-description'),card.querySelector('.observatory-plot'));plots.append(card)}
   card.dataset.visitorSignature=key;card.querySelector('.observatory-chart-description')!.textContent=description
@@ -293,6 +327,23 @@ document.addEventListener('nav',()=>{
   catch{if(!signal.aborted)visitorError=true}
   finally{visitorLoading=false;if(!signal.aborted){drawVisitorTrend();if(!document.hidden)visitorTimer=setTimeout(()=>void loadVisitorTrend(),60000)}}
  }
+ let serviceCount:{running:number;total:number}|undefined
+ const renderRatio=(output:HTMLElement,amount?:string,total?:string)=>{
+  if(amount===undefined||total===undefined){output.textContent='—';return}
+  if(!output.firstElementChild){
+   output.replaceChildren(element('span','','observatory-ratio-value'),element('span','/','observatory-ratio-divider'),element('span','','observatory-ratio-total'))
+  }
+  output.firstElementChild!.textContent=amount
+  output.lastElementChild!.textContent=total
+ }
+ const renderServiceCount=()=>{
+  const card=content.querySelector<HTMLElement>('.observatory-kpi[data-metric="services"]')
+  if(!card)return
+  const output=card.querySelector<HTMLElement>('.observatory-ratio')!
+  const count=serviceCount
+  renderRatio(output,count?.running.toString(),count?.total.toString())
+  card.querySelector<HTMLElement>('.observatory-meter > i')!.style.width=`${count?.total?100*count.running/count.total:0}%`
+ }
  const loadServices=async()=>{
   if(signal.aborted||document.hidden||servicesLoading)return
   clearTimeout(servicesTimer);servicesLoading=true
@@ -300,17 +351,20 @@ document.addEventListener('nav',()=>{
   try{
    const result=await api('/observatory/services');if(signal.aborted)return
    const existing=new Map([...list.children].map(row=>[(row as HTMLElement).dataset.service,row as HTMLElement])),rows:HTMLElement[]=[]
+   let running=0
    for(const service of result.services as {id:string;name:string;icon:string;state:string;source?:string}[]){
+    if(service.state==='running'||service.state==='reachable')running++
     let row=existing.get(service.id)
     if(!row){row=element('div');row.dataset.service=service.id;const title=element('dt'),icon=element('span','','observatory-service-icon'),name=element('span'),state=element('dd');icon.innerHTML=service.icon.trim().startsWith('<')?navigationIcon(service.icon):serviceIcon(service.icon);title.append(icon,name);state.append(element('i'),element('span'));row.append(title,state)}
     const icon=row.querySelector<HTMLElement>('.observatory-service-icon');if(icon&&icon.dataset.kind!==service.icon){icon.innerHTML=service.icon.trim().startsWith('<')?navigationIcon(service.icon):serviceIcon(service.icon);icon.dataset.kind=service.icon}
     row.querySelector('dt>span:last-child')!.textContent=service.name
     const state=row.querySelector('dd')!;state.dataset.state=service.state;state.title=service.source==='direct'?'服务直连检测':'Beszel 运行状态';state.querySelector('span')!.textContent=labels[service.state]||'待更新';rows.push(row)
    }
+   serviceCount={running,total:rows.length}
    if(!rows.length){const empty=element('div','暂无启用的服务','observatory-services-pending');rows.push(empty)}
    list.replaceChildren(...rows);list.setAttribute('aria-busy','false')
-  }catch{if(!signal.aborted){if(!list.querySelector('dd'))list.replaceChildren(element('div','服务状态暂不可用','observatory-services-pending'));list.setAttribute('aria-busy','false');for(const state of list.querySelectorAll<HTMLElement>('dd')){state.dataset.state='unknown';state.querySelector('span')!.textContent='暂不可用'}}}
-  finally{servicesLoading=false;if(!signal.aborted&&!document.hidden)servicesTimer=setTimeout(()=>void loadServices(),30000)}
+  }catch{if(!signal.aborted){serviceCount=undefined;if(!list.querySelector('dd'))list.replaceChildren(element('div','服务状态暂不可用','observatory-services-pending'));list.setAttribute('aria-busy','false');for(const state of list.querySelectorAll<HTMLElement>('dd')){state.dataset.state='unknown';state.querySelector('span')!.textContent='暂不可用'}}}
+  finally{if(!signal.aborted)renderServiceCount();servicesLoading=false;if(!signal.aborted&&!document.hidden)servicesTimer=setTimeout(()=>void loadServices(),30000)}
  }
  const identity=()=>{
   const displayed=authenticated||!identityChecked&&rememberedUntil>Date.now()
@@ -350,14 +404,17 @@ document.addEventListener('nav',()=>{
   const uptime=element('div','','observatory-uptime');uptime.append(element('span',host.status==='up'?'连续运行':'上次记录运行时长'),element('strong',clock(host.info.u)));uptime.querySelector('strong')!.setAttribute('data-live-uptime','')
   header.append(lead,uptime);return header
  }
- const summary=(host:Host)=>{
+ const summary=()=>{
   const wrap=element('div','','observatory-summary')
-  for(const [label,key,unit,code]of [['CPU 使用率','cpu','%','CPU'],['内存使用率','mp','%','RAM'],['磁盘使用率','dp','%','DISK'],['主机温度','temperature','°C','TEMP']]){
-   const card=element('section','','observatory-kpi'),heading=element('div'),value=host.current[key]
-   card.dataset.metric=key;heading.append(element('span',label),element('small',code));const valueLabel=element('strong');animateMetric(valueLabel,value,unit);card.append(heading,valueLabel)
-   // Temperature uses a 0–100 °C display scale; percentages already use 0–100.
+  for(const {label,key,path} of observatorySummary){
+   const card=element('section','','observatory-kpi'),heading=element('div')
+   const icon=document.createElementNS(svgNS,'svg'),glyph=document.createElementNS(svgNS,'path')
+   icon.setAttribute('viewBox','0 0 20 20');icon.setAttribute('aria-hidden','true');icon.classList.add('observatory-kpi-icon')
+   glyph.setAttribute('d',path);icon.append(glyph)
+   const reading=element('strong')
+   reading.append(icon,element('span','','observatory-ratio'))
+   card.dataset.metric=key;heading.textContent=label;card.append(heading,reading)
    const track=element('div','','observatory-meter'),fill=element('i')
-   fill.style.width=`${Math.max(0,Math.min(100,Number.isFinite(value)?value:0))}%`
    track.setAttribute('aria-hidden','true');track.append(fill);card.append(track)
    wrap.append(card)
   }
@@ -371,29 +428,52 @@ document.addEventListener('nav',()=>{
   if(!content.hasAttribute('data-observatory-live')){
    const section=element('section','','observatory-trends');section.setAttribute('aria-label','性能趋势')
    plots=element('div','','observatory-charts');section.append(plots)
-   content.replaceChildren(hero(host),summary(host),section);content.setAttribute('data-observatory-live','')
+   content.replaceChildren(hero(host),summary(),section);content.setAttribute('data-observatory-live','')
   }else{
    const state=content.querySelector<HTMLElement>('.observatory-state')!;state.textContent=host.status==='up'?'运行中':host.status==='down'?'离线':host.status==='paused'?'暂停观测':'等待连接';state.classList.toggle('is-up',host.status==='up')
    content.querySelector('.observatory-uptime > span')!.textContent=host.status==='up'?'连续运行':'上次记录运行时长'
-   for(const card of content.querySelectorAll<HTMLElement>('.observatory-kpi')){
-    const value=host.current[card.dataset.metric!],unit=card.dataset.metric==='temperature'?'°C':'%'
-    animateMetric(card.querySelector('strong')!,value,unit)
-    card.querySelector<HTMLElement>('.observatory-meter > i')!.style.width=`${Math.max(0,Math.min(100,Number.isFinite(value)?value:0))}%`
-   }
   }
-  const descriptions=['CPU、内存与 GPU 的使用变化','每秒上传与下载的数据量','使用率（左刻度）与读写速率（右刻度）','处理器、显卡、SSD、内存及无线网卡温度','最近 1、5、15 分钟的平均系统负载']
+  renderServiceCount()
+  for(const card of content.querySelectorAll<HTMLElement>('.observatory-kpi:not([data-metric="services"])')){
+    const key=card.dataset.metric
+    const output=card.querySelector<HTMLElement>('.observatory-ratio')!
+    if(key==='friendInspection'){
+      const result=data.friendInspection
+      renderRatio(output,result?.checked?String(result.healthy):undefined,result?.checked.toString())
+      output.title='最近一次首页巡检正常的友链数 / 已巡检的展示中友链数'
+      card.querySelector<HTMLElement>('.observatory-meter > i')!.style.width=`${result?.checked?100*result.healthy/result.checked:0}%`
+      continue
+    }
+    const value=minuteAverage(host.history,stats=>stats[key!])
+    if(key==='mp'||key==='dp'){
+      const capacityKey=key==='mp'?'m':'d'
+      const used=minuteAverage(host.history,stats=>stats[capacityKey+'u'])
+      const total=host.current[capacityKey]
+      if(used===undefined||!Number.isFinite(total)||total<=0){
+        output.textContent='—'
+        output.removeAttribute('aria-label')
+      }else{
+        const amount=formatCapacity(used),limit=formatCapacity(total)
+        renderRatio(output,amount.at(-1)===limit.at(-1)?amount.slice(0,-1):amount,limit)
+        output.setAttribute('aria-label',`已用 ${amount}，总容量 ${limit}`)
+      }
+    }
+    card.querySelector<HTMLElement>('.observatory-meter > i')!.style.width=`${Math.max(0,Math.min(100,value??0))}%`
+  }
+  const descriptions=['CPU、内存与 GPU 的使用变化','每秒上传与下载的数据量','每秒读取与写入的数据量','处理器、显卡、SSD、内存及无线网卡温度','最近 1、5、15 分钟的平均系统负载']
   const temperatureNames:Record<string,string>={cpu:'处理器',gpu:'显卡',ssd:'SSD',memory:'内存',wifi:'无线网卡',disk:'硬盘'}
   const temperatureSeries=Object.entries(temperatureNames).filter(([key])=>[host.current,...host.history.map(point=>point.stats)].some(stats=>typeof stats.temperatures?.[key]==='number')).map(([key,label])=>({label,read:(stats:Record<string,any>)=>stats.temperatures?.[key]}))
-  visitorMetrics.map(metric=>metric.id==='temperature'&&temperatureSeries.length?{...metric,series:temperatureSeries}:metric.id==='resources'?{...metric,series:metric.series.filter(series=>series.label!=='GPU'||[host.current,...host.history.map(point=>point.stats)].some(stats=>typeof stats.gpu==='number'))}:metric).forEach((metric,index)=>{
+  hostMetrics.map(metric=>metric.id==='temperature'&&temperatureSeries.length?{...metric,series:temperatureSeries}:metric.id==='resources'?{...metric,series:metric.series.filter(series=>series.label!=='GPU'||[host.current,...host.history.map(point=>point.stats)].some(stats=>typeof stats.gpu==='number'))}:metric).forEach((metric,index)=>{
    const existing=plots!.querySelector<HTMLElement>(`[data-metric="${metric.id}"]`)
    if(existing){chartUpdates.get(existing)?.(metric,host.history,host.current,data!.generatedAt);return}
-   const card=chart(metric,host.history,host.current,data!.generatedAt);card.dataset.metric=metric.id;card.insertBefore(element('p',descriptions[index],'observatory-chart-description'),card.querySelector('.observatory-chart-scale,.observatory-plot'));plots!.append(card)
+   const card=chart(metric,host.history,host.current,data!.generatedAt);card.dataset.metric=metric.id;card.insertBefore(element('p',descriptions[index],'observatory-chart-description'),card.querySelector('.observatory-plot'));plots!.append(card)
   })
   drawVisitorTrend()
   identity()
   fitLayout()
   liveUptime()
  }
+ let nextRefreshAt=0
  const load=async()=>{
   if(signal.aborted||document.hidden||request&&!request.signal.aborted)return
   clearTimeout(poll);const own=request=new AbortController(),revision=identityRevision
@@ -408,7 +488,7 @@ document.addEventListener('nav',()=>{
   }}
   finally{
    if(request===own)request=undefined
-   if(!signal.aborted&&!own.signal.aborted&&!document.hidden)poll=setTimeout(()=>void load(),minute)
+   if(!signal.aborted&&!own.signal.aborted&&!document.hidden){nextRefreshAt=Date.now()+minute;poll=setTimeout(()=>void load(),minute)}
   }
  }
  const compact=matchMedia('(max-width:1199px)'),launch=document.querySelector<HTMLButtonElement>('[data-observatory-tools-open]'),toolsPanel=document.querySelector<HTMLDialogElement>('[data-observatory-tools-panel]')
@@ -452,10 +532,18 @@ document.addEventListener('nav',()=>{
   resolveIdentity(!!(event as CustomEvent).detail.authenticated)
   if(!authenticated&&manage.open)void closeSiteDialog(manage)
  },{signal})
+ const resumeMonitoring=()=>{
+  if(document.hidden||signal.aborted||request&&!request.signal.aborted)return
+  clearTimeout(poll)
+  const remaining=nextRefreshAt-Date.now()
+  if(remaining<=0)void load();else poll=setTimeout(()=>void load(),remaining)
+ }
+ window.addEventListener('focus',resumeMonitoring,{signal})
+ window.addEventListener('pageshow',resumeMonitoring,{signal})
  document.addEventListener('visibilitychange',()=>{
   clearTimeout(poll);clearTimeout(servicesTimer);clearTimeout(journalTimer);clearTimeout(visitorTimer)
   if(document.hidden){request?.abort();return}
-  void load();void loadServices();void loadJournal();void loadVisitorTrend()
+  resumeMonitoring();void loadServices();void loadJournal();void loadVisitorTrend()
  },{signal})
  window.addCleanup(()=>{releaseToast();clearTimeout(servicesTimer);clearTimeout(journalTimer);clearTimeout(visitorTimer);lifecycle.abort();if(auth.open)auth.close();if(manage.open)manage.close();if(toolsPanel?.open)toolsPanel.close();request?.abort();clearTimeout(poll);clearInterval(uptimeTimer)})
  identity()

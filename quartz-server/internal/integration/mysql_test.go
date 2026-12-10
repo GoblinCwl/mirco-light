@@ -323,7 +323,7 @@ func TestVisitorIdentityConcurrencyAndTimezone(t *testing.T) {
 		t.Fatal("records filter failed", err)
 	}
 	timeline, err := store.Timeline(ctx)
-	if err != nil || timeline["dimension"] != "week" || timeline["total"] != 1 {
+	if err != nil || timeline["dailyAverage"] != 1.0 || len(timeline["points"].([]map[string]any)) != 1 {
 		t.Fatal("timeline failed", err)
 	}
 	now = now.AddDate(0, 2, 0)
@@ -331,7 +331,7 @@ func TestVisitorIdentityConcurrencyAndTimezone(t *testing.T) {
 		t.Fatal(err)
 	}
 	timeline, err = store.Timeline(ctx)
-	if err != nil || timeline["dimension"] != "week" || timeline["total"] != 1 || len(timeline["points"].([]map[string]any)) != 6 {
+	if err != nil || len(timeline["points"].([]map[string]any)) != 30 || timeline["points"].([]map[string]any)[29]["month"] != 1 {
 		t.Fatal("weekly timeline cap failed", timeline, err)
 	}
 	now = now.AddDate(0, 4, 0)
@@ -339,7 +339,7 @@ func TestVisitorIdentityConcurrencyAndTimezone(t *testing.T) {
 		t.Fatal(err)
 	}
 	timeline, err = store.Timeline(ctx)
-	if err != nil || timeline["dimension"] != "month" || timeline["total"] != 1 || len(timeline["points"].([]map[string]any)) != 6 {
+	if err != nil || len(timeline["points"].([]map[string]any)) != 30 || timeline["points"].([]map[string]any)[29]["month"] != 1 {
 		t.Fatal("monthly timeline cap failed", timeline, err)
 	}
 }

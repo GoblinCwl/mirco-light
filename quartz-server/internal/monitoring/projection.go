@@ -12,7 +12,7 @@ func finite(v any) (float64, bool) {
 func object(v any) map[string]any { m, _ := v.(map[string]any); return m }
 func Stats(raw map[string]any) map[string]any {
 	result := map[string]any{}
-	for _, key := range []string{"cpu", "mp", "dp", "ns", "nr"} {
+	for _, key := range []string{"cpu", "mp", "m", "mu", "dp", "d", "du", "ns", "nr"} {
 		if n, ok := finite(raw[key]); ok {
 			result[key] = n
 		}

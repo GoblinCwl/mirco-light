@@ -26,6 +26,14 @@ func (s *Server) siteMonitoring(w http.ResponseWriter, r *http.Request, path str
 			s.fail(w, err)
 			return
 		}
+		if r.URL.Query().Get("range") == "30m" {
+			var healthy, checked int
+			err := s.DB.QueryRowContext(r.Context(), `SELECT COUNT(CASE WHEN health_error='' AND health_failures=0 THEN 1 END), COUNT(*)
+				FROM friends WHERE status='展示中' AND health_checked_on<>''`).Scan(&healthy, &checked)
+			if err == nil {
+				value["friendInspection"] = map[string]int{"healthy": healthy, "checked": checked}
+			}
+		}
 		value["authenticated"] = authenticated
 		JSON(w, 200, value)
 	case path == "/observatory/services" && r.Method == "GET":

@@ -1,3 +1,4 @@
+import { observatorySummary } from '../scripts/observatorySummary'
 import { QuartzComponent, QuartzComponentConstructor } from '../types'
 import StellarAdminConstructor from './StellarAdmin'
 import FeedbackForm from '../FeedbackForm'
@@ -15,16 +16,16 @@ const StellarObservatory: QuartzComponent = props => <section class="stellar-obs
       <div class="observatory-hero-lead"><span class="observatory-loading-mark observatory-skeleton"/><div class="observatory-host-heading"><div class="observatory-eyebrow"><span>微光集 · 运行状态</span><span class="observatory-state observatory-skeleton">运行中</span></div><h2>Cwl-Server</h2><p>这里记录微光集背后的服务器状态。</p></div></div>
       <div class="observatory-uptime"><span>连续运行</span><strong class="observatory-skeleton">00 天 00 小时 00 分</strong></div>
     </section>
-    <div class="observatory-summary">{[['CPU 使用率','CPU'],['内存使用率','RAM'],['磁盘使用率','DISK'],['主机温度','TEMP']].map(([label,code])=><section class="observatory-kpi"><div><span>{label}</span><small>{code}</small></div><strong><span class="observatory-skeleton">00.0 %</span></strong><div class="observatory-meter"/></section>)}</div>
+    <div class="observatory-summary">{observatorySummary.map(({key,label,path})=><section class="observatory-kpi" data-metric={key}><div>{label}</div><strong><svg class="observatory-kpi-icon" viewBox="0 0 20 20" aria-hidden="true"><path d={path}/></svg><span class="observatory-skeleton">0 / 0</span></strong><div class="observatory-meter"/></section>)}</div>
     <section class="observatory-trends">
       <div class="observatory-charts">{[
         ['资源使用','CPU、内存与 GPU 的使用变化',['CPU','内存','GPU']],
         ['网络流量','每秒上传与下载的数据量',['上传','下载']],
-        ['磁盘使用','使用率（左刻度）与读写速率（右刻度）',['使用率','读取','写入']],
+        ['磁盘读写','每秒读取与写入的数据量',['读取','写入']],
         ['主机温度','处理器、显卡、SSD、内存及无线网卡温度',['温度']],
         ['系统负载','最近 1、5、15 分钟的平均系统负载',['1 分钟','5 分钟','15 分钟']],
-        ['来访彗星','按月去重统计，历史不足 6 个月时按周展示',['访客']],
-      ].map(([title,description,legend],index)=><section class="observatory-chart" data-metric={['resources','network','disk','temperature','load','visitors'][index]}><header><h3>{title}</h3><strong class="observatory-skeleton">00.0</strong></header><p class="observatory-chart-description">{description}</p>{title==='磁盘使用'&&<div class="observatory-chart-scale"><span class="observatory-skeleton">使用率 0–100%</span><span class="observatory-skeleton">读写速率</span></div>}<div class="observatory-plot observatory-skeleton"/><div class="observatory-time-axis"><span class="observatory-skeleton">00:00</span><span class="observatory-skeleton">00:00</span></div><div class="observatory-legend">{(legend as string[]).map(label=><button type="button" disabled tabIndex={-1}><i/>{label}</button>)}</div></section>)}</div>
+        ['来访彗星','按日、近一周与近一月统计去重访客',['当日','近 7 天','近 1 个月']],
+      ].map(([title,description,legend],index)=><section class="observatory-chart" data-metric={['resources','network','disk','temperature','load','visitors'][index]}><header><h3>{title}</h3><strong class="observatory-skeleton">00.0</strong></header><p class="observatory-chart-description">{description}</p><div class="observatory-plot observatory-skeleton"/><div class="observatory-time-axis"><span class="observatory-skeleton">00:00</span><span class="observatory-skeleton">00:00</span></div><div class="observatory-legend">{(legend as string[]).map(label=><button type="button" disabled tabIndex={-1}><i/>{label}</button>)}</div></section>)}</div>
     </section>
   </div></div>
   <div id="observatory-auth-dialog" class="observatory-dialog observatory-auth-dialog" data-observatory-auth role="dialog" hidden tabIndex={-1} aria-labelledby="observatory-auth-title">

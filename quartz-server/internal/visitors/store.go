@@ -343,77 +343,41 @@ func stringClip(s string, n int) string {
 	return string(r)
 }
 func (s Store) Timeline(ctx context.Context) (map[string]any, error) {
-	today := day(s.now())
-	var first *string
-	if err := s.DB.QueryRowContext(ctx, "SELECT min(day) FROM daily_visitors WHERE day<=?", today).Scan(&first); err != nil {
-		return nil, err
-	}
-	if first == nil {
-		return map[string]any{"dimension": "week", "points": []any{}, "total": 0}, nil
-	}
-	start, err := time.Parse("2006-01-02", *first)
+	// daily_visitors has one row per (Shanghai calendar day, identity).
+	rows, err := s.DB.QueryContext(ctx, `WITH RECURSIVE
+		today AS (SELECT CAST(? AS DATE) AS finish),
+		bounds AS (
+			SELECT finish, GREATEST((SELECT MIN(day) FROM daily_visitors WHERE day <= finish),
+				DATE_ADD(DATE_SUB(finish, INTERVAL 6 MONTH), INTERVAL 1 DAY)) AS start_day FROM today
+		),
+		span AS (SELECT *, DATEDIFF(finish,start_day) AS days_between FROM bounds),
+		seq(n) AS (SELECT 0 UNION ALL SELECT n+1 FROM seq WHERE n<29),
+		nodes AS (
+			SELECT DATE_ADD(start_day, INTERVAL COALESCE(ROUND(n*days_between/NULLIF(LEAST(29,days_between),0)),0) DAY) AS d
+			FROM span JOIN seq ON n<=days_between
+		),
+		mean_daily AS (
+			SELECT (SELECT COUNT(*) FROM daily_visitors WHERE day BETWEEN start_day AND finish)/(days_between+1) AS mean FROM span
+		)
+		SELECT DATE_FORMAT(d,'%Y-%m-%d'),
+			COUNT(CASE WHEN v.day=d THEN 1 END),
+			COUNT(DISTINCT CASE WHEN v.day>DATE_SUB(d,INTERVAL 7 DAY) THEN v.identity END),
+			COUNT(DISTINCT v.identity), (SELECT mean FROM mean_daily)
+		FROM nodes LEFT JOIN daily_visitors v ON v.day>DATE_SUB(d,INTERVAL 1 MONTH) AND v.day<=d
+		GROUP BY d ORDER BY d`, day(s.now()))
 	if err != nil {
 		return nil, err
 	}
-	end, err := time.Parse("2006-01-02", today)
-	if err != nil {
-		return nil, err
-	}
-	thresholdMonth := time.Date(end.Year(), end.Month()-6, 1, 0, 0, 0, 0, time.UTC)
-	lastDay := thresholdMonth.AddDate(0, 1, -1).Day()
-	threshold := thresholdMonth.AddDate(0, 0, min(end.Day(), lastDay)-1)
-
-	expression := "DATE_FORMAT(DATE_SUB(day, INTERVAL WEEKDAY(day) DAY), '%Y-%m-%d')"
-	dimension := "week"
-	format := time.DateOnly
-	weekStart := func(date time.Time) time.Time {
-		return date.AddDate(0, 0, -(int(date.Weekday())+6)%7)
-	}
-	periodStart := weekStart
-	step := func(date time.Time) time.Time { return date.AddDate(0, 0, 7) }
-	earliest := weekStart(end).AddDate(0, 0, -35)
-	if !start.After(threshold) {
-		expression = "SUBSTRING(day,1,7)"
-		dimension = "month"
-		format = "2006-01"
-		periodStart = func(date time.Time) time.Time {
-			return time.Date(date.Year(), date.Month(), 1, 0, 0, 0, 0, time.UTC)
-		}
-		step = func(date time.Time) time.Time { return date.AddDate(0, 1, 0) }
-		earliest = periodStart(end).AddDate(0, -5, 0)
-	}
-	start = periodStart(start)
-	if start.Before(earliest) {
-		start = earliest
-	}
-	rows, err := s.DB.QueryContext(ctx, "SELECT "+expression+" AS period,count(DISTINCT identity) FROM daily_visitors WHERE day BETWEEN ? AND ? GROUP BY "+expression+" ORDER BY period", start.Format(time.DateOnly), today)
-	if err != nil {
-		return nil, err
-	}
-	counts := map[string]int{}
+	defer rows.Close()
+	points := []map[string]any{}
+	var average float64
 	for rows.Next() {
-		var period string
-		var count int
-		if err = rows.Scan(&period, &count); err != nil {
-			rows.Close()
+		var date string
+		var daily, weekly, monthly int
+		if err := rows.Scan(&date, &daily, &weekly, &monthly, &average); err != nil {
 			return nil, err
 		}
-		counts[period] = count
+		points = append(points, map[string]any{"period": date, "day": daily, "week": weekly, "month": monthly})
 	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
-		return nil, err
-	}
-	points := []map[string]any{}
-	for !start.After(end) {
-		period := start.Format(format)
-		points = append(points, map[string]any{"period": period, "count": counts[period]})
-		start = step(start)
-	}
-	var total int
-	if err = s.DB.QueryRowContext(ctx, "SELECT count(DISTINCT identity) FROM daily_visitors WHERE day<=?", today).Scan(&total); err != nil {
-		return nil, err
-	}
-	return map[string]any{"dimension": dimension, "points": points, "total": total}, nil
+	return map[string]any{"points": points, "dailyAverage": average}, rows.Err()
 }

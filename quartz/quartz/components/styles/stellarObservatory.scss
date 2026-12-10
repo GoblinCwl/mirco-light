@@ -3,6 +3,10 @@
 @use "../../styles/variables.scss" as *;
 .stellar-observatory, .observatory-dialog {
   --observatory-line-blue:#3978e6;
+  --kpi-service:#386885;
+  --kpi-friend:#34745e;
+  --kpi-memory:#735a8b;
+  --kpi-disk:#835f32;
   --observatory-line-violet:#9253d6;
   --observatory-line-cyan:#079fae;
   --observatory-line-orange:#e88926;
@@ -14,6 +18,10 @@
 }
 :root[saved-theme="dark"] :is(.stellar-observatory,.observatory-dialog) {
   --observatory-line-blue:#6b9fff;
+  --kpi-service:#88b7d3;
+  --kpi-friend:#86c4a7;
+  --kpi-memory:#baa2d2;
+  --kpi-disk:#d4b17d;
   --observatory-line-violet:#b48aff;
   --observatory-line-cyan:#37c9d3;
   --observatory-line-orange:#ffae55;
@@ -48,7 +56,12 @@
   .observatory-uptime { flex-shrink: 0; text-align: right; padding-left: 1.2rem;  > span { display: block; color: var(--observatory-muted); font-size: .7rem; margin-bottom: .5rem; } > strong { font-size: .95rem; font-weight: 500; font-variant-numeric: tabular-nums; } }
   .observatory-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.3rem; padding: 1.5rem 0 .65rem; }
   .observatory-summary + .observatory-trends { margin-top:1.85rem; }
-  .observatory-kpi { --metric-color: var(--secondary); min-width: 0; &[data-metric=mp] { --metric-color: var(--observatory-cool); } &[data-metric=dp] { --metric-color: var(--observatory-warm); } &[data-metric=temperature] { --metric-color: #a191b3; } > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: .4rem; color: var(--observatory-muted); font-size: .75rem; } small { font-size: .6rem; letter-spacing: .07em; opacity: .7; } > strong { display: block; color: var(--metric-color); font-size: clamp(1.35rem, 2vw, 1.8rem); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.035em; margin: .65rem 0 .7rem; line-height: 1.25; white-space: nowrap; } }
+  .observatory-kpi { min-width:0;
+    &[data-metric=services] { --metric-color:var(--kpi-service); }
+    &[data-metric=friendInspection] { --metric-color:var(--kpi-friend); }
+    &[data-metric=mp] { --metric-color:var(--kpi-memory); }
+    &[data-metric=dp] { --metric-color:var(--kpi-disk); }
+    > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: .4rem; color: var(--observatory-muted); font-size: .75rem; } small { font-size: .6rem; letter-spacing: .07em; opacity: .7; } > strong { display: block; color: var(--metric-color); font-size: clamp(1.35rem, 2vw, 1.8rem); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.035em; margin: .65rem 0 .7rem; line-height: 1.25; white-space: nowrap; } }
   .observatory-meter { height: 3px; border-radius: 2px; background: var(--lightgray); overflow: hidden; > i { display: block; height: 100%; border-radius: inherit; background: var(--metric-color); transition:width 300ms ease-out; } }
 
   .observatory-placeholder { display:contents; pointer-events:none; }
@@ -60,7 +73,6 @@
   .observatory-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
   .observatory-chart { min-width: 0; border: 1px solid var(--lightgray); border-radius: 10px; padding: 1.1rem 1.15rem .9rem; background: color-mix(in srgb, var(--moreLight) 50%, var(--light)); > header { margin: 0; padding: 0; display: flex; gap: .6rem; align-items: start; justify-content: space-between; h3 { font-size: .85rem; line-height: 1.5; font-weight: 600; margin: 0; overflow-wrap: anywhere; } strong { font-size: .8rem; color: var(--secondary); font-variant-numeric: tabular-nums; white-space: nowrap; } } }
   .observatory-chart-description { color: var(--observatory-muted); font-size: .65rem; margin: .3rem 0 1.15rem; line-height: 1.6; }
-  .observatory-chart-scale { display:flex; justify-content:space-between; gap:.5rem; margin-top:.35rem; color:var(--observatory-muted); font-size:.6rem; line-height:1.5; }
   .observatory-plot { height: 135px; position: relative; min-width: 0; margin-top: .8rem; svg { width: 100%; height: 100%; display: block; overflow: visible; } .observatory-gridline { stroke: var(--lightgray); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 2 6; } .observatory-chart-cursor { stroke: var(--secondary); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 3 3; } }
   .observatory-time-axis { display: flex; justify-content: space-between; min-height:1.3em; line-height:1.3; font-size: .6rem; color: var(--observatory-muted); margin-top: .4rem; }
   .observatory-legend { display: flex; flex-wrap: wrap; gap: .3rem .85rem; margin-top: .7rem; max-height: 6rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--gray) transparent; padding-right: .4rem; font-size: .65rem; color: var(--observatory-muted); > span { display: flex; align-items: center; gap: .35rem; max-width: 100%; overflow-wrap: anywhere; } i { width: 5px; height: 5px; flex-shrink: 0; border-radius: 50%; } }
@@ -204,6 +216,14 @@
  }
 }
 
+.stellar-observatory {
+ .observatory-kpi > strong { display:flex; align-items:center; gap:.35rem; }
+ .observatory-kpi-icon { width:.72em; height:.72em; flex:none; fill:none; stroke:var(--metric-color); stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+ .observatory-ratio-value { line-height:1.25; }
+ .observatory-ratio-divider, .observatory-ratio-total { font:400 .58em/1.25 var(--bodyFont); letter-spacing:0; color:var(--observatory-muted); }
+ .observatory-ratio-divider { margin-inline:.35em; opacity:.7; }
+}
+
 // Fixed-height digit reels keep the surrounding metric layout still.
 .stellar-observatory .observatory-counter,
 .observatory-dialog .observatory-counter {
@@ -298,13 +318,12 @@ body[data-slug="observatory/index"] .stellar-observatory {
    .observatory-charts { flex:1; grid-template-rows:auto; align-content:start; gap:var(--observatory-row-gap,12px) 1rem; }
    .observatory-chart { display:flex; flex-direction:column; min-height:0; padding:.65rem .95rem .6rem; }
    .observatory-chart-description { margin:.2rem 0 0; line-height:1.4; }
-   .observatory-chart-scale { margin-top:.2rem; line-height:1.3; }
    .observatory-plot { flex:1 0 var(--observatory-plot-height,110px); min-height:0; height:var(--observatory-plot-height,110px); margin-top:.3rem; }
    .observatory-time-axis { flex-shrink:0; margin-top:.2rem; line-height:1.3; }
    .observatory-legend { flex-shrink:0; margin-top:.25rem; gap:.15rem .7rem; max-height:2.5rem;
     >button { padding:.1rem 0; line-height:1.3; }
    }
-   .observatory-chart >header,.observatory-chart-description,.observatory-chart-scale { flex-shrink:0; }
+   .observatory-chart >header,.observatory-chart-description { flex-shrink:0; }
   }
  }
 }

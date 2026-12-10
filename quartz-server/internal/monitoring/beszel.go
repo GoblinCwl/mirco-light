@@ -294,9 +294,12 @@ func (m *Manager) snapshot(ctx context.Context, historical bool) (map[string]any
 	if historical {
 		rangeName = "30m"
 		const layout = "2006-01-02 15:04:05.000Z"
-		start := now.Truncate(time.Minute).Add(-29 * time.Minute)
+		start := now.Truncate(time.Minute).Add(-30 * time.Minute)
 		rows, err := m.DB.QueryContext(ctx, `SELECT s.created,s.stats FROM system_stats s JOIN systems h ON h.id=s.system
-			WHERE h.name=? AND s.type='1m' AND s.created>=? AND s.created<=? ORDER BY s.created`, "Cwl-Server", start.Format(layout), now.Format(layout))
+			WHERE h.name=? AND s.type='1m' AND s.created>= (
+				SELECT strftime('%Y-%m-%d %H:%M:00.000Z',max(recent.created),'-30 minutes') FROM system_stats recent JOIN systems source ON source.id=recent.system
+				WHERE source.name=? AND recent.type='1m' AND recent.created BETWEEN ? AND ?
+			) AND s.created<=? ORDER BY s.created`, "Cwl-Server", "Cwl-Server", start.Format(layout), now.Format(layout), now.Format(layout))
 		if err != nil {
 			return nil, err
 		}
