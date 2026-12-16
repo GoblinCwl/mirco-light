@@ -33,3 +33,7 @@ function safeWebsite(value) {
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('请使用有效的 http 或 https 链接')
   return url.href
 }
+
+export function isFriendInspectionGray(friend) {
+  return friend.healthFailures > 0 && friend.inspectionFailures >= (friend.inspectionGrayDays || 3)
+}

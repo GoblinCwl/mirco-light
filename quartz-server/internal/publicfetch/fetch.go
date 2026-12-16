@@ -26,6 +26,10 @@ func safeDial(ctx context.Context, network, address string) (net.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
+	return dialPublic(ctx, network, port, ips)
+}
+
+func dialPublic(ctx context.Context, network, port string, ips []netip.Addr) (net.Conn, error) {
 	for _, ip := range ips {
 		if !PublicIP(ip) {
 			return nil, errors.New("远程资源地址不能指向内部网络")
@@ -65,25 +69,29 @@ func Fetch(ctx context.Context, address string, client *http.Client, maxSize int
 	}
 	return response.Data, nil
 }
+func publicClient(dial func(context.Context, string, string) (net.Conn, error)) *http.Client {
+	return &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{DisableKeepAlives: true, DialContext: dial, TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 10 * time.Second}, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 5 {
+			return errors.New("远程资源重定向过多")
+		}
+		if _, err := validURL(req.URL.String()); err != nil {
+			return err
+		}
+		if via[0].URL.Scheme == "https" && req.URL.Scheme != "https" {
+			return errors.New("远程资源重定向不能降级为 HTTP")
+		}
+		req.Header.Set("Referer", req.URL.Scheme+"://"+req.URL.Host+"/")
+		return nil
+	}}
+}
+
 func request(ctx context.Context, address string, client *http.Client, accept string, cookies ...*http.Cookie) (*http.Response, error) {
 	u, err := validURL(address)
 	if err != nil {
 		return nil, err
 	}
 	if client == nil {
-		client = &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{DisableKeepAlives: true, DialContext: safeDial, TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 10 * time.Second}, CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 5 {
-				return errors.New("远程资源重定向过多")
-			}
-			if _, err := validURL(req.URL.String()); err != nil {
-				return err
-			}
-			if via[0].URL.Scheme == "https" && req.URL.Scheme != "https" {
-				return errors.New("远程资源重定向不能降级为 HTTP")
-			}
-			req.Header.Set("Referer", req.URL.Scheme+"://"+req.URL.Host+"/")
-			return nil
-		}}
+		client = publicClient(safeDial)
 	}
 	if len(cookies) > 0 {
 		copy := *client
@@ -148,7 +156,15 @@ func FetchResponseWithCookies(ctx context.Context, address string, client *http.
 
 // Probe checks homepage reachability without downloading its full document.
 func Probe(ctx context.Context, address string, client *http.Client) error {
-	res, err := request(ctx, address, client, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5")
+	const accept = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5"
+	if client == nil {
+		return probeHomepage(ctx, address, accept)
+	}
+	return probeOnce(ctx, address, client, accept)
+}
+
+func probeOnce(ctx context.Context, address string, client *http.Client, accept string) error {
+	res, err := request(ctx, address, client, accept)
 	if err != nil {
 		return err
 	}
