@@ -32,6 +32,8 @@ export function repoMarkdownLink(value: string, filename: string, name: string, 
   try { resolved = new URL(value, base); path = decodeURIComponent(resolved.pathname.slice(1)) } catch { return "" }
   return (image ? repoApi(name, "raw", { ref, path }) : repoHref(name, { ref, path })) + resolved.hash
 }
+export const repoForkMark = '<span class="repo-fork-mark" role="img" aria-label="派生仓库（Fork）" title="派生仓库（Fork）"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="4" r="1.75"/><circle cx="15" cy="4" r="1.75"/><circle cx="10" cy="16" r="1.75"/><path d="M5 6v1c0 3 5 2 5 5v2m5-8v1c0 3-5 2-5 5"/></svg></span>'
+
 export const repoIcons = {
   code: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/></svg>',
   history: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.6 7.4M3 4v7h7m2-4v5l3 2"/></svg>',

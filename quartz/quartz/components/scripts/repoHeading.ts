@@ -1,6 +1,6 @@
 import {peekContentCatalog} from './contentCatalog'
 import { setPageHeadingTags } from "./pageHeadingTags"
-import { repoHref, repoRoute, type RepoInfo } from "./repoShared"
+import { repoForkMark, repoHref, repoRoute, type RepoInfo } from "./repoShared"
 import { setPageModified } from "./pageModified"
 
 // Use the actual site heading nodes, including title-link copying and the
@@ -39,10 +39,9 @@ export function updateRepoHeading(info?: Pick<RepoInfo, "name" | "fork" | "langu
     if (text) text.textContent = title
     copy.setAttribute("aria-label", `复制文章链接：${title}`)
     const heading = copy.closest("h1")!
-    let fork = heading.querySelector<HTMLElement>(":scope > .repo-title-tag")
+    const fork = heading.querySelector<HTMLElement>(":scope > .repo-fork-mark")
     if (info?.fork && !fork) {
-      fork = document.createElement("span"); fork.className = "repo-title-tag"; fork.textContent = "Fork"
-      heading.insertBefore(fork, copy)
+      copy.insertAdjacentHTML("afterend", repoForkMark)
     } else if (!info?.fork) fork?.remove()
   }
   setPageHeadingTags(center, route.name ? peekContentCatalog()?.pages[`Repo/${info?.name||route.name}`]?.tags || (info?.language?[info.language]:[]) : [])

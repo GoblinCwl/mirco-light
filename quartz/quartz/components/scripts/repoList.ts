@@ -1,5 +1,5 @@
 import {fileNameIcon} from '../../util/fileTypeIcons'
-import { repoEscape as e, repoHref, repoIcons, repoLanguages, type RepoSummary } from "./repoShared"
+import { repoEscape as e, repoHref, repoForkMark, repoIcons, repoLanguages, type RepoSummary } from "./repoShared"
 import { paginateCatalog, catalogSortControl, catalogPagination } from "./catalogControls"
 export type RepoCommit = { sha: string; subject: string; author: string; date: string }
 export type RepoEntry = { name: string; path: string; type: "directory" | "file" | "submodule" | "symlink"; sha: string; lastCommit?: RepoCommit | null }
@@ -27,7 +27,7 @@ export function repoTime(value: string | null | undefined) {
   return `<time datetime="${e(value)}" title="${e(new Date(timestamp).toLocaleString("zh-CN"))}">${label}</time>`
 }
 export function repoList(repos: RepoSummary[]) {
-  return `<div class="repo-card-grid">${repos.map(repo => `<article class="repo-card"><header>${repoIcons.repo}<div class="repo-card-title">${repo.fork ? '<span class="repo-title-tag">Fork</span>' : ""}<a href="${e(repoHref(repo.name))}" data-no-popover="true">${e(repo.name)}</a>${repo.archived ? '<span class="repo-title-tag">已归档</span>' : ""}</div></header><p>${e(repo.description || "暂无项目简介")}</p><footer><a class="repo-card-language" href="${e(repoHref("",{language:repo.language || "其他"}))}" data-no-popover="true"><span class="repo-language-dot" data-language="${e(repo.language || "其他")}"></span>${e(repo.language || "其他")}</a><span class="repo-card-stat" title="Star">${starIcon}${repo.stargazers_count || 0}</span><span class="repo-card-stat" title="Fork">${repoIcons.branch}${repo.forks_count || 0}</span><span class="repo-card-date">更新于 ${repoTime(repo.pushed_at)}</span></footer></article>`).join("")}</div>`
+  return `<div class="repo-card-grid">${repos.map(repo => `<article class="repo-card"><header>${repoIcons.repo}<div class="repo-card-title"><a href="${e(repoHref(repo.name))}" data-no-popover="true">${e(repo.name)}</a>${repo.fork ? repoForkMark : ""}${repo.archived ? '<span class="repo-title-tag">已归档</span>' : ""}</div></header><p>${e(repo.description || "暂无项目简介")}</p><footer><a class="repo-card-language" href="${e(repoHref("",{language:repo.language || "其他"}))}" data-no-popover="true"><span class="repo-language-dot" data-language="${e(repo.language || "其他")}"></span>${e(repo.language || "其他")}</a><span class="repo-card-stat" title="Star">${starIcon}${repo.stargazers_count || 0}</span><span class="repo-card-stat" title="Fork">${repoIcons.branch}${repo.forks_count || 0}</span><span class="repo-card-date">更新于 ${repoTime(repo.pushed_at)}</span></footer></article>`).join("")}</div>`
 }
 export function repoCatalogHref(language: string, sort: RepoSort, page = 1) {
   return repoHref("", {language:language || undefined,sort:sort==="updated"?undefined:sort,page:page>1?String(page):undefined})

@@ -10,7 +10,15 @@ body[data-slug^="Repo/"] {
   }
   .center > .page-header .article-title { visibility: hidden; }
   .repo-title-tag { display: inline-block; box-sizing: border-box; flex-shrink: 0; padding: .15rem .4rem; border: 1px solid var(--lightgray); border-radius: 4px; background: var(--highlight); color: var(--gray); font-family: var(--bodyFont); font-size: .72rem; font-weight: 400; line-height: 1.4; white-space: nowrap; text-decoration: none; }
-  .article-title > .repo-title-tag { vertical-align: middle; margin: 0 .6rem .15rem 0; }
+  .repo-fork-mark {
+    display: inline-flex;
+    flex: none;
+    color: var(--secondary);
+    opacity: .75;
+    svg { width: 1em; height: 1em; }
+  }
+  .repo-card-title > .repo-fork-mark { align-self: center; font-size: .86rem; }
+  .article-title > .repo-fork-mark { font-size: .54em; vertical-align: middle; margin-inline-start: .4em; }
 }
 
 .repo-page {
