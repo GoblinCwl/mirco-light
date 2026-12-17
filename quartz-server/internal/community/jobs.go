@@ -172,7 +172,7 @@ func (s Store) processFriendJob(ctx context.Context, id string, manualApproval b
 	if s.CheckHomepage == nil {
 		failures = append(failures, errors.New("首页检查尚未配置"))
 	} else {
-		own, cancel := context.WithTimeout(ctx, 25*time.Second)
+		own, cancel := context.WithTimeout(ctx, time.Minute)
 		taskruns.Note(ctx, "检查首页："+friend.Name)
 		if err = s.CheckHomepage(own, friend.URL); err != nil {
 			failures = append(failures, fmt.Errorf("首页检查失败：%w", err))

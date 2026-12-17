@@ -177,7 +177,7 @@ func TestInspectionResourceFailuresKeepDataAndDoNotCount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	db.Exec("UPDATE friends SET latest_update='2026-11-01T00:00:00.000Z' WHERE id=?", f.ID)
+	db.Exec("UPDATE friends SET inspection_failures=5,inspection_failed_on='2000-01-01',latest_update='2026-11-01T00:00:00.000Z' WHERE id=?", f.ID)
 	job, err := store.ClaimFriendJob(ctx, time.Now())
 	if err != nil || job == nil {
 		t.Fatal(err)
@@ -189,9 +189,9 @@ func TestInspectionResourceFailuresKeepDataAndDoNotCount(t *testing.T) {
 		t.Fatal(err)
 	}
 	var count int
-	var avatar, latest string
-	err = db.QueryRow("SELECT inspection_failures,avatar,latest_update FROM friends WHERE id=?", f.ID).Scan(&count, &avatar, &latest)
-	if err != nil || count != 0 || feeds != 1 || avatar != f.Avatar || latest != "2026-11-01T00:00:00.000Z" {
+	var avatar, latest, failedOn string
+	err = db.QueryRow("SELECT inspection_failures,avatar,latest_update,inspection_failed_on FROM friends WHERE id=?", f.ID).Scan(&count, &avatar, &latest, &failedOn)
+	if err != nil || count != 0 || failedOn != "" || feeds != 1 || avatar != f.Avatar || latest != "2026-11-01T00:00:00.000Z" {
 		t.Fatal("existing data changed or RSS skipped", count, feeds, avatar, latest, err)
 	}
 }

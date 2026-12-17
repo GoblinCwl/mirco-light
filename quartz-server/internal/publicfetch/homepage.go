@@ -24,6 +24,13 @@ func probeHomepage(ctx context.Context, address, accept string) error {
 	var failed sync.Map
 	var retryable atomic.Bool
 	run := func(ctx context.Context, label string, client *http.Client) error {
+		const attemptTimeout = 30 * time.Second
+		transport := client.Transport.(*http.Transport)
+		transport.TLSHandshakeTimeout = attemptTimeout
+		transport.ResponseHeaderTimeout = attemptTimeout
+		client.Timeout = 0
+		attempt, cancel := context.WithTimeout(ctx, attemptTimeout)
+		defer cancel()
 		var peer atomic.Value
 		trace := &httptrace.ClientTrace{
 			ConnectDone: func(network, address string, err error) {
@@ -38,7 +45,8 @@ func probeHomepage(ctx context.Context, address, accept string) error {
 			},
 			TLSHandshakeDone: func(_ tls.ConnectionState, err error) {
 				address, _ := peer.Load().(string)
-				retryable.Store(errors.Is(err, syscall.ECONNRESET))
+				var timeout net.Error
+				retryable.Store(errors.Is(err, syscall.ECONNRESET) || (errors.As(err, &timeout) && timeout.Timeout()))
 				if err != nil {
 					failed.Store(address, true)
 					taskruns.Note(ctx, fmt.Sprintf("%s TLS %s：%s", label, address, requestFailure(err)))
@@ -47,15 +55,20 @@ func probeHomepage(ctx context.Context, address, accept string) error {
 				}
 			},
 		}
-		return probeOnce(httptrace.WithClientTrace(ctx, trace), address, client, accept)
+		err := probeOnce(httptrace.WithClientTrace(attempt, trace), address, client, accept)
+		if errors.Is(attempt.Err(), context.DeadlineExceeded) {
+			if address, ok := peer.Load().(string); ok {
+				failed.Store(address, true)
+			}
+			retryable.Store(true)
+		}
+		return err
 	}
 	err := run(ctx, "默认解析", publicClient(safeDial))
 	if err == nil || ctx.Err() != nil || !retryable.Load() {
 		return err
 	}
 	taskruns.Note(ctx, "连接失败，使用备用 DNS 重试一次")
-	retryCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
-	defer cancel()
 	retry := publicClient(func(ctx context.Context, network, address string) (net.Conn, error) {
 		host, port, err := net.SplitHostPort(address)
 		if err != nil {
@@ -76,7 +89,7 @@ func probeHomepage(ctx context.Context, address, accept string) error {
 		}
 		return dialPublic(ctx, network, port, candidates)
 	})
-	if retryErr := run(retryCtx, "备用解析", retry); retryErr != nil {
+	if retryErr := run(ctx, "备用解析", retry); retryErr != nil {
 		return fmt.Errorf("%w；备用解析重试失败：%v", err, retryErr)
 	}
 	return nil
