@@ -225,17 +225,8 @@
     "label": "服务地址",
     "type": "url",
     "default": "http://host.docker.internal:5600",
-    "max": 1000
-  },
-  {
-    "key": "api.activitywatch.categorySet",
-    "public": false,
-    "group": "服务接入",
-    "category": "ActivityWatch",
-    "label": "分类集",
-    "type": "text",
-    "default": "cwl",
-    "max": 1000
+    "max": 1000,
+    "help": "用于星枢服务健康检查。罗盘的实时场景和近七天统计由 AstrBot 情境感知插件提供。"
   },
   {
     "key": "api.astrbot.url",

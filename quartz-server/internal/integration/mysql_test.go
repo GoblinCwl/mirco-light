@@ -586,13 +586,13 @@ func TestOpenListAdministratorSession(t *testing.T) {
 }
 
 func TestActualActivityWatchSummary(t *testing.T) {
-	origin := os.Getenv("TEST_AW_URL")
-	if origin == "" {
-		t.Skip("ActivityWatch fixture not supplied")
+	origin, key := os.Getenv("TEST_ASTRBOT_URL"), os.Getenv("TEST_ASTRBOT_PLUGIN_KEY")
+	if origin == "" || key == "" {
+		t.Skip("AstrBot scene plugin fixture not supplied")
 	}
 	db := testDB(t)
 	manager := adapters.Manager{DB: db, Settings: func(context.Context) (map[string]any, error) {
-		return map[string]any{"api.activitywatch.url": origin, "api.activitywatch.categorySet": "cwl"}, nil
+		return map[string]any{"api.astrbot.url": origin, "api.astrbot.token": key}, nil
 	}}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()

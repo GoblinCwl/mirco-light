@@ -95,21 +95,25 @@ func DetailsFromDashboard(result map[string]any) map[string]any {
 	out["health"] = map[string]any{"running": health["running"] == true, "connected": health["aw_connected"] == true, "lastScanAt": timestamp(health["last_scan_at"]), "scanIntervalSeconds": number(health["scan_interval_seconds"]), "uptimeSeconds": number(health["uptime_seconds"])}
 	return out
 }
+func (m *Manager) sceneAW(ctx context.Context, endpoint string) (map[string]any, error) {
+	values, err := m.Settings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	key := text(values["api.astrbot.token"])
+	if key == "" {
+		return nil, errors.New("请在服务接入配置 AstrBot API Key")
+	}
+	raw, err := m.request(ctx, "GET", strings.TrimRight(setting(values, "api.astrbot.url", "http://astrbot:6185"), "/")+"/api/v1/plugins/extensions/astrbot_plugin_scene_aw/"+endpoint, nil, map[string]string{"X-API-Key": key})
+	if err != nil {
+		return nil, err
+	}
+	return object(raw), nil
+}
+
 func (m *Manager) Activity(ctx context.Context, details bool) (map[string]any, error) {
 	value, err := m.Cache.Get(ctx, "activity-dashboard", time.Second, false, func(ctx context.Context) (map[string]any, error) {
-		values, err := m.Settings(ctx)
-		if err != nil {
-			return nil, err
-		}
-		key := text(values["api.astrbot.token"])
-		if key == "" {
-			return nil, errors.New("请在服务接入配置 AstrBot API Key")
-		}
-		raw, err := m.request(ctx, "GET", strings.TrimRight(setting(values, "api.astrbot.url", "http://astrbot:6185"), "/")+"/api/v1/plugins/extensions/astrbot_plugin_scene_aw/dashboard/state", nil, map[string]string{"X-API-Key": key})
-		if err != nil {
-			return nil, err
-		}
-		return object(raw), nil
+		return m.sceneAW(ctx, "dashboard/state")
 	})
 	if err != nil {
 		value = map[string]any{"health": map[string]any{"aw_status": "OFFLINE"}}

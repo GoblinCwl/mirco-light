@@ -3,242 +3,58 @@ package adapters
 import (
 	"context"
 	"errors"
-	"fmt"
-	"math"
 	"regexp"
-	"sort"
-	"strings"
 	"time"
 )
 
-type Period struct{ Date, Start, End string }
+var activityColor = regexp.MustCompile(`(?i)^#[a-f0-9]{3}(?:[a-f0-9]{3})?$`)
 
-func Periods(now time.Time) []Period {
-	local := now.In(time.FixedZone("Asia/Shanghai", 8*3600))
-	midnight := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, local.Location())
-	periods := []Period{}
-	for i := 0; i < 7; i++ {
-		start := midnight.AddDate(0, 0, i-6)
-		end := start.AddDate(0, 0, 1)
-		if end.After(now) {
-			end = now
-		}
-		periods = append(periods, Period{start.Format("2006-01-02"), start.UTC().Format("2006-01-02T15:04:05.000Z"), end.UTC().Format("2006-01-02T15:04:05.000Z")})
+func (m *Manager) collectActivityWatch(ctx context.Context) (map[string]any, error) {
+	raw, err := m.sceneAW(ctx, "activity/summary?days=7")
+	if err != nil {
+		return nil, err
 	}
-	return periods
-}
-func Aggregate(periods []Period, results []any, categories []any) (map[string]any, error) {
-	if len(periods) == 0 || len(results) != len(periods) {
-		return nil, errors.New("invalid query period count")
+	// Only expose public statistics, even if the plugin adds diagnostic fields.
+	invalid := errors.New("情境感知插件返回的活动汇总无效")
+	start, err := time.Parse(time.DateOnly, text(raw["startDate"]))
+	categories, ok := raw["categories"].([]any)
+	daily := list(raw["daily"])
+	if err != nil || len(daily) != 7 || !ok || raw["timezone"] != "Asia/Shanghai" || text(raw["endDate"]) != start.AddDate(0, 0, 6).Format(time.DateOnly) || timestamp(raw["updatedAt"]) == nil || number(raw["totalSeconds"]) == nil {
+		return nil, invalid
 	}
-	type rule struct {
-		name, color string
-		depth       int
-		pattern     *regexp.Regexp
+	for i, v := range daily {
+		day := object(v)
+		if day["date"] != start.AddDate(0, 0, i).Format(time.DateOnly) || number(day["seconds"]) == nil {
+			return nil, invalid
+		}
+		daily[i] = map[string]any{"date": day["date"], "seconds": day["seconds"]}
 	}
-	rules := []rule{}
-	colorPattern := regexp.MustCompile(`(?i)^#[a-f0-9]{3}(?:[a-f0-9]{3})?$`)
-	for _, raw := range categories {
-		category := object(raw)
-		r := object(category["rule"])
-		if r["type"] != "regex" {
-			continue
+	for i, v := range categories {
+		c := object(v)
+		apps, ok := c["apps"].([]any)
+		if !ok || text(c["name"]) == "" || number(c["seconds"]) == nil || number(c["percent"]) == nil {
+			return nil, invalid
 		}
-		names := list(category["name"])
-		if len(names) == 0 {
-			return nil, errors.New("invalid category names")
-		}
-		pattern, err := regexp.Compile("(?i)" + text(r["regex"]))
-		if err != nil {
-			return nil, errors.New("unsupported category expression")
-		}
-		color := text(object(category["data"])["color"])
-		if !colorPattern.MatchString(color) {
+		color := text(c["color"])
+		if !activityColor.MatchString(color) {
 			color = "#64748b"
 		}
-		rules = append(rules, rule{text(names[0]), color, len(names), pattern})
-	}
-	sort.SliceStable(rules, func(i, j int) bool { return rules[i].depth > rules[j].depth })
-	type app struct {
-		name    string
-		seconds float64
-	}
-	type category struct {
-		name, color string
-		seconds     float64
-		apps        map[string]*app
-	}
-	totals := map[string]*category{}
-	order := []string{}
-	days := []map[string]any{}
-	totalSeconds := float64(0)
-	for index, period := range periods {
-		events, ok := results[index].([]any)
-		if !ok {
-			return nil, errors.New("invalid query result")
+		for j, item := range apps {
+			app := object(item)
+			if text(app["name"]) == "" || number(app["seconds"]) == nil {
+				return nil, invalid
+			}
+			apps[j] = map[string]any{"name": app["name"], "seconds": app["seconds"]}
 		}
-		seconds := float64(0)
-		for _, raw := range events {
-			event := object(raw)
-			duration, ok := event["duration"].(float64)
-			if !ok || math.IsNaN(duration) || math.IsInf(duration, 0) || duration < 0 {
-				return nil, errors.New("invalid duration")
-			}
-			appPath := text(object(event["data"])["app"])
-			parts := strings.FieldsFunc(appPath, func(c rune) bool { return c == '/' || c == '\\' })
-			executable := ""
-			if len(parts) > 0 {
-				executable = strings.TrimSpace(parts[len(parts)-1])
-			}
-			if strings.EqualFold(executable, "lockapp.exe") {
-				continue
-			}
-			name, color := "未分类", "#94a3b8"
-			for _, r := range rules {
-				if r.pattern.MatchString(appPath) {
-					name, color = r.name, r.color
-					break
-				}
-			}
-			current := totals[name]
-			if current == nil {
-				current = &category{name, color, 0, map[string]*app{}}
-				totals[name] = current
-				order = append(order, name)
-			}
-			current.seconds += duration
-			if executable == "" {
-				executable = "未知应用"
-			}
-			runes := []rune(executable)
-			if len(runes) > 120 {
-				executable = string(runes[:120])
-			}
-			key := strings.ToLower(executable)
-			application := current.apps[key]
-			if application == nil {
-				application = &app{name: executable}
-				current.apps[key] = application
-			}
-			application.seconds += duration
-			seconds += duration
-		}
-		days = append(days, map[string]any{"date": period.Date, "seconds": seconds})
-		totalSeconds += seconds
+		categories[i] = map[string]any{"name": c["name"], "seconds": c["seconds"], "percent": c["percent"], "color": color, "apps": apps}
 	}
-	categoriesOut := []map[string]any{}
-	for _, name := range order {
-		v := totals[name]
-		apps := []map[string]any{}
-		for _, application := range v.apps {
-			if application.seconds > 0 {
-				apps = append(apps, map[string]any{"name": application.name, "seconds": application.seconds})
-			}
-		}
-		sort.SliceStable(apps, func(i, j int) bool {
-			a, b := apps[i]["seconds"].(float64), apps[j]["seconds"].(float64)
-			if a == b {
-				return text(apps[i]["name"]) < text(apps[j]["name"])
-			}
-			return a > b
-		})
-		percent := float64(0)
-		if totalSeconds > 0 {
-			percent = v.seconds / totalSeconds * 100
-		}
-		categoriesOut = append(categoriesOut, map[string]any{"name": v.name, "seconds": v.seconds, "color": v.color, "percent": percent, "apps": apps})
-	}
-	sort.SliceStable(categoriesOut, func(i, j int) bool {
-		return categoriesOut[i]["seconds"].(float64) > categoriesOut[j]["seconds"].(float64)
-	})
-	return map[string]any{"startDate": periods[0].Date, "endDate": periods[len(periods)-1].Date, "timezone": "Asia/Shanghai", "totalSeconds": totalSeconds, "daily": days, "categories": categoriesOut}, nil
+	return map[string]any{
+		"startDate": raw["startDate"], "endDate": raw["endDate"], "timezone": raw["timezone"],
+		"totalSeconds": raw["totalSeconds"], "daily": daily, "categories": categories,
+		"updatedAt": timestamp(raw["updatedAt"]), "lastActivity": timestamp(raw["lastActivity"]),
+	}, nil
 }
-func (m *Manager) collectActivityWatch(ctx context.Context) (map[string]any, error) {
-	values, err := m.Settings(ctx)
-	if err != nil {
-		return nil, err
-	}
-	base := strings.TrimRight(setting(values, "api.activitywatch.url", "http://host.docker.internal:5600"), "/")
-	raw, err := m.request(ctx, "GET", base+"/api/0/settings", nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	settings := object(raw)
-	raw, err = m.request(ctx, "GET", base+"/api/0/buckets/", nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	buckets := object(raw)
-	selected := text(values["api.activitywatch.categorySet"])
-	if selected == "" {
-		if ids := list(settings["active_set_ids"]); len(ids) > 0 {
-			selected = text(ids[0])
-		}
-	}
-	var categories []any
-	for _, raw := range list(settings["category_sets"]) {
-		set := object(raw)
-		if set["id"] == selected {
-			categories = list(set["categories"])
-			break
-		}
-	}
-	if categories == nil {
-		categories = list(settings["classes"])
-	}
-	if len(categories) == 0 {
-		return nil, errors.New("no active category rules")
-	}
-	windows := []string{}
-	for name := range buckets {
-		if strings.HasPrefix(name, "aw-watcher-window_") {
-			windows = append(windows, name)
-		}
-	}
-	if len(windows) != 1 {
-		return nil, errors.New("configure a unique window bucket")
-	}
-	window := windows[0]
-	afk := strings.Replace(window, "aw-watcher-window_", "aw-watcher-afk_", 1)
-	if buckets[afk] == nil {
-		return nil, errors.New("matching AFK bucket missing")
-	}
-	now := time.Now()
-	periods := Periods(now)
-	ranges := []string{}
-	for _, p := range periods {
-		ranges = append(ranges, p.Start+"/"+p.End)
-	}
-	query := []string{fmt.Sprintf("w = query_bucket(%q);", window), fmt.Sprintf("a = query_bucket(%q);", afk), `a = filter_keyvals(a, "status", ["not-afk"]);`, "w = filter_period_intersect(w, a);", `RETURN = merge_events_by_keys(w, ["app"]);`}
-	raw, err = m.request(ctx, "POST", base+"/api/0/query/", map[string]any{"timeperiods": ranges, "query": query}, nil)
-	if err != nil {
-		return nil, err
-	}
-	results, ok := raw.([]any)
-	if !ok || len(results) != 7 {
-		return nil, errors.New("invalid query result")
-	}
-	summary, err := Aggregate(periods, results, categories)
-	if err != nil {
-		return nil, err
-	}
-	raw, err = m.request(ctx, "GET", base+"/api/0/buckets/"+window+"/events?limit=1", nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	var last any
-	if events := list(raw); len(events) > 0 {
-		event := object(events[0])
-		if at, err := time.Parse(time.RFC3339Nano, text(event["timestamp"])); err == nil {
-			if duration, ok := event["duration"].(float64); ok {
-				last = at.Add(time.Duration(duration * float64(time.Second))).UTC().Format("2006-01-02T15:04:05.000Z")
-			}
-		}
-	}
-	summary["updatedAt"] = now.UTC().Format("2006-01-02T15:04:05.000Z")
-	summary["lastActivity"] = last
-	return summary, nil
-}
+
 func (m *Manager) RefreshSummary(ctx context.Context) error {
 	_, err := m.Cache.Get(ctx, "activitywatch-refresh", 0, false, func(ctx context.Context) (map[string]any, error) {
 		value, err := m.collectActivityWatch(ctx)
