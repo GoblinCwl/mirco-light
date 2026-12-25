@@ -26,10 +26,13 @@ async function mountDrawing(host: HTMLElement, signal: AbortSignal) {
     svg.style.transform = `translate(${x}px, ${y}px) scale(${scale})`
     percentage.textContent = `${Math.round(scale * 100)}%`
   }
-  const fit = () => {
-    if (!svg) return
-    scale = Math.min((viewport.clientWidth - 32) / width, (viewport.clientHeight - 32) / height, 1)
-    x = (viewport.clientWidth - width * scale) / 2; y = (viewport.clientHeight - height * scale) / 2; draw()
+  const fit = (whole = false) => {
+    if (!svg || viewport.clientWidth <= 32 || viewport.clientHeight <= 32) return
+    scale = Math.min((viewport.clientWidth - 32) / width, 1)
+    if (whole) scale = Math.min(scale, (viewport.clientHeight - 32) / height)
+    x = (viewport.clientWidth - width * scale) / 2
+    y = Math.max(16, (viewport.clientHeight - height * scale) / 2)
+    draw()
   }
   const zoom = (next: number, px = viewport.clientWidth / 2, py = viewport.clientHeight / 2) => {
     const target = clamp(next), ratio = target / scale
@@ -42,7 +45,7 @@ async function mountDrawing(host: HTMLElement, signal: AbortSignal) {
   button("缩小绘图", '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/>', () => zoom(scale / 1.25))
   controls.append(percentage)
   button("放大绘图", '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/>', () => zoom(scale * 1.25))
-  button("适应窗口", '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M8 8h8v8H8z"/>', fit)
+  button("适应窗口", '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M8 8h8v8H8z"/>', () => fit(true))
   const webFullscreen = setupPreviewWebFullscreen(host, signal)
   const fullscreen = button("全屏查看绘图", '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>', () => { void toggleFullscreen() })
   const isFullscreen = () => document.fullscreenElement === host || host.classList.contains("is-web-fullscreen")
@@ -94,13 +97,13 @@ async function mountDrawing(host: HTMLElement, signal: AbortSignal) {
     if (!svg) return
     if (["+", "="].includes(event.key)) zoom(scale * 1.25)
     else if (event.key === "-") zoom(scale / 1.25)
-    else if (event.key === "0") fit()
+    else if (event.key === "0") fit(true)
     else if (event.key.startsWith("Arrow")) { x += event.key === "ArrowLeft" ? 40 : event.key === "ArrowRight" ? -40 : 0; y += event.key === "ArrowUp" ? 40 : event.key === "ArrowDown" ? -40 : 0; draw() }
     else return
     event.preventDefault()
   }, { signal })
   toolbar.append(label, controls); viewport.append(status); host.replaceChildren(toolbar, viewport)
-  const observer = new ResizeObserver(fit); observer.observe(viewport)
+  const observer = new ResizeObserver(() => fit()); observer.observe(viewport)
   signal.addEventListener("abort", () => { observer.disconnect(); pointers.clear() }, { once: true })
   const render = async () => {
     const id = ++renderId

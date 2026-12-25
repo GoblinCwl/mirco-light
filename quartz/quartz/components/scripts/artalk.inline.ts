@@ -81,6 +81,14 @@ function observeCommentLabels(root: HTMLElement, instance: any) {
     })
   }
   const update = (records: MutationRecord[] = []) => {
+    // Artalk may recreate the editor after authentication or a reply.
+    for (const input of root.querySelectorAll<HTMLInputElement>('input:is([name="name"], [name="email"], [name="link"]):not([autocomplete])')) {
+      input.setAttribute("autocomplete", input.name === "link" ? "url" : input.name === "name" ? "nickname" : "email")
+    }
+    for (const field of root.querySelectorAll<HTMLTextAreaElement>("textarea:not([name]):not([id])")) {
+      field.name = "comment"
+      field.autocomplete = "off"
+    }
     for (const [action, state] of votes) {
       if (!root.contains(action)) { clearTimeout(state.timer); votes.delete(action) }
     }

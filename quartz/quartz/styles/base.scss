@@ -98,7 +98,7 @@ body {
 
 p,
 ul,
-text,
+text:where(:not(.excalidraw-viewport *)),
 a,
 tr,
 td,

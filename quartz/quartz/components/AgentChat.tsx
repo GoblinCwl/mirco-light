@@ -70,7 +70,7 @@ const AgentChat: QuartzComponent = ({ cfg, fileData }) => (
             <span class="agent-chat-quota-tooltip" aria-hidden="true">正在读取今日对话额度</span>
           </span>
           <div class="agent-chat-entry" data-empty="">
-            <textarea rows={1} maxlength={2000} aria-placeholder="问问星芽…" aria-label="输入你的问题" />
+            <textarea name="agent-question" autoComplete="off" rows={1} maxlength={2000} aria-placeholder="问问星芽…" aria-label="输入你的问题" />
             <span class="agent-chat-placeholder" aria-hidden="true">问问星芽…</span>
           </div>
           <button type="submit" disabled aria-label="发送消息">

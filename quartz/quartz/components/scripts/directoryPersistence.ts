@@ -1,8 +1,9 @@
+import type { DirectoryDisclosure } from "./directoryBranch"
 // Directory listeners belong to the retained directory, not to an article page.
 type DirectoryState = {
   cleanups: WeakMap<HTMLElement, Set<() => void>>
-  routeToggles: WeakMap<HTMLDetailsElement, boolean>
-  routeMotionFrames: WeakMap<HTMLDetailsElement, number>
+  routeToggles: WeakMap<DirectoryDisclosure, boolean>
+  routeMotionFrames: WeakMap<DirectoryDisclosure, number>
 }
 const directoryKey = Symbol.for("quartz.directory.persistence")
 const shared = globalThis as unknown as Record<symbol, DirectoryState>
@@ -20,7 +21,7 @@ export function disposeDirectory(root: HTMLElement) {
   for (const cleanup of cleanups.get(root) || []) cleanup()
   cleanups.delete(root)
 }
-export function setRouteDirectoryOpen(details: HTMLDetailsElement, open: boolean, animate = false) {
+export function setRouteDirectoryOpen(details: DirectoryDisclosure, open: boolean, animate = false) {
   if (details.open === open) return
   routeToggles.set(details, open)
   // Route-driven disclosures settle without height transitions.
@@ -39,7 +40,7 @@ export function setRouteDirectoryOpen(details: HTMLDetailsElement, open: boolean
     }))
   }))
 }
-export function consumeRouteDirectoryToggle(details: HTMLDetailsElement) {
+export function consumeRouteDirectoryToggle(details: DirectoryDisclosure) {
   if (!routeToggles.has(details)) return false
   const automatic = routeToggles.get(details) === details.open
   routeToggles.delete(details)

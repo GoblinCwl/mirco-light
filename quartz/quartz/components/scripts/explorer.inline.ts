@@ -1,3 +1,4 @@
+import "./directoryBranch"
 import {isDirectoryListed} from "../../util/directoryVisibility"
 import {createDirectoryDetailsMotion} from './directoryDetailsMotion'
 import {readArticleIndex} from './contentCatalog'

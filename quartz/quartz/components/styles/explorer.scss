@@ -506,21 +506,23 @@ li:has(> .folder-outer:not(.open)) > .folder-container > svg {
       min-width: 0;
       margin-top: 1.2rem;
       > ul { width: max-content; min-width: 100%; overflow: visible; }
-      .drive-nav, .drive-branch { > summary { max-width: none; } > ul > li > a { max-width: none; overflow: visible; text-overflow: clip; } }
+      .drive-nav, .drive-branch { > .drive-heading { max-width: none; } > ul > li > a { max-width: none; overflow: visible; text-overflow: clip; } }
     }
   }
 }
 .directory-tools-mobile { display: none; }
 .directory-tools .drive-nav, .directory-tools .drive-branch {
   min-width: 0;
-  > summary {
+  display: block;
+  &:not([open]) > ul { display: none; }
+  > :is(.drive-heading, summary) {
     display: flex; align-items: center; min-height: var(--directory-row-height, 1.6rem); width: fit-content; max-width: 100%; gap: 5px; list-style: none; cursor: pointer;
     &::-webkit-details-marker { display: none; }
     > .drive-folder-toggle .fold { width: 12px; height: 12px; margin: 0; color: var(--secondary); opacity: 1; transform: rotate(-90deg); transition: transform 0.3s ease; }
     > a, > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--secondary); font-family: var(--headerFont); font-size: 0.95rem; font-weight: 600; line-height: 1.5rem; background: transparent; }
     > a:hover, > a.active { color: var(--tertiary); }
   }
-  &[open] > summary > .drive-folder-toggle .fold { transform: rotate(0deg); }
+  &[open] > .drive-heading > .drive-folder-toggle .fold { transform: rotate(0deg); }
   > ul { list-style: none; margin: 0 0 0 6px; padding-left: calc(0.8rem + 1px); min-width: 0; }
   > ul > li { min-width: 0; }
   > ul > li > a { display: block; width: fit-content; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -559,7 +561,7 @@ li:has(> .folder-outer:not(.open)) > .folder-container > svg {
     padding-inline: 1rem;
     .mobile-directory-explore > .explorer-ul, .directory-tools-mobile > ul { width: max-content; }
     .folder-title, li > a { white-space: nowrap; }
-    .directory-tools-mobile .drive-branch, .directory-tools-mobile .drive-nav { > summary { max-width: none; } > ul > li > a { max-width: none; overflow: visible; text-overflow: clip; } }
+    .directory-tools-mobile .drive-branch, .directory-tools-mobile .drive-nav { > .drive-heading { max-width: none; } > ul > li > a { max-width: none; overflow: visible; text-overflow: clip; } }
     .mobile-directory-explore, .mobile-directory-recent {
       display: block;
       margin: 0 0 1rem;
@@ -601,12 +603,12 @@ li:has(> .folder-outer:not(.open)) > .folder-container > svg {
 // Native details normally hides its contents immediately on close. Keep that
 // visibility change until the shared 0fr/1fr transition has finished.
 .directory-tools[data-motion-ready] {
-  &::details-content, :is(.drive-nav, .drive-branch)::details-content {
+  &::details-content {
     @include directory-expansion;
     transition-property: grid-template-rows, visibility, content-visibility;
     transition-behavior: normal, normal, allow-discrete;
   }
-  &[open]::details-content, :is(.drive-nav, .drive-branch)[open]::details-content {
+  &[open]::details-content {
     grid-template-rows: 1fr;
   }
   > ul, :is(.drive-nav, .drive-branch) > ul {
@@ -625,7 +627,6 @@ li:has(> .folder-outer:not(.open)) > .folder-container > svg {
 @media (prefers-reduced-motion: reduce) {
   .explorer-content .folder-outer,
   .directory-tools[data-motion-ready]::details-content,
-  .directory-tools[data-motion-ready] :is(.drive-nav, .drive-branch)::details-content,
   .directory-tools[data-motion-ready] > ul { transition-duration: 0s; }
 }
 
@@ -647,7 +648,7 @@ li:has(> .folder-outer:not(.open)) > .folder-container > svg {
     &.is-collapse-action svg { transform: rotate(180deg); }
   }
 }
-.directory-tools :is(summary, .drive-folder-toggle) {
+.directory-tools :is(summary, .drive-heading, .drive-folder-toggle) {
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -707,7 +708,7 @@ li:has(> .folder-outer:not(.open)) > .folder-container > svg {
 }
 
 // Only explicit initial-state restores suppress disclosure transitions.
-.directory-scroll details[data-route-updating] {
+.directory-scroll :is(details, directory-branch)[data-route-updating] {
   &::details-content, > ul, > summary .fold { transition: none !important; }
 }
 
@@ -725,18 +726,24 @@ li:has(> .folder-outer:not(.open)) > .folder-container > svg {
   padding: 0;
   > ul { display: block; margin: 0; padding: 0; width: max-content; min-width: 100%; }
   .drive-nav, .drive-branch {
-    > summary { max-width: none; }
+    > .drive-heading { max-width: none; }
     > ul > li > a { max-width: none; overflow: visible; text-overflow: clip; }
   }
   &[data-motion-ready] > ul { margin-top: 0; }
 }
 .explorer:not(.is-loaded) :is(.directory-drive, .directory-repo, .directory-video) { display: none; }
-.directory-tools:is(.directory-repo, .directory-video)[data-motion-ready] :is(.repo-nav, .video-nav, .drive-branch)::details-content {
-  display: block;
-  transition: none;
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    .directory-drive[data-motion-ready] directory-branch:not([data-route-updating]) > ul {
+      interpolate-size: allow-keywords;
+      transition: height .3s ease-in-out, display .3s allow-discrete;
+      @starting-style { height: 0; }
+    }
+    .directory-drive directory-branch:not([open]) > ul { height: 0; }
+  }
 }
-:is(.directory-repo, .directory-video) details[data-directory-expanded="false"] > summary > .drive-folder-toggle .fold { transform: rotate(-90deg); }
-:is(.directory-repo, .directory-video) details[data-directory-expanded="true"] > summary > .drive-folder-toggle .fold { transform: rotate(0deg); }
+:is(.directory-repo, .directory-video) directory-branch[data-directory-expanded="false"] > .drive-heading > .drive-folder-toggle .fold { transform: rotate(-90deg); }
+:is(.directory-repo, .directory-video) directory-branch[data-directory-expanded="true"] > .drive-heading > .drive-folder-toggle .fold { transform: rotate(0deg); }
 @media all and ($mobile) {
   .explorer-content .mobile-directory-explore > .directory-root-list { margin-left: .9rem; }
 }

@@ -1,3 +1,4 @@
+import type { DirectoryDisclosure } from "./directoryBranch"
 import {readGuestFiles} from './shareGuestFiles'
 import { fetchDriveAliases } from "./driveAliases"
 import { activateDirectoryGroup, activeDirectoryGroup, driveDirectoryRoot, type DirectoryGroup } from "./directoryGroups"
@@ -13,7 +14,7 @@ import { fetchDriveMedia, isMediaSidecar, movieTreeKey, movieTreeTargets, type M
 
 const expanded = new Set<string>()
 let treeToken = ""
-let controller: { roots: HTMLDetailsElement[]; update: (resetHome?: boolean) => void; dispose: () => void } | undefined
+let controller: { roots: DirectoryDisclosure[]; update: (resetHome?: boolean) => void; dispose: () => void } | undefined
 const chevron = '<svg class="fold" width="12" height="12" viewBox="5 8 14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>'
 
 // Patch by entry identity: unchanged folders retain their nodes, listeners and children.
@@ -24,7 +25,7 @@ function reconcile(list: HTMLUListElement, items: HTMLLIElement[]) {
 }
 
 export function setupDriveDirectories(resetHome = false) {
-  const roots = [...document.querySelectorAll<HTMLDetailsElement>(".drive-nav")]
+  const roots = [...document.querySelectorAll<DirectoryDisclosure>(".drive-nav")]
   if (controller && roots.length === controller.roots.length && roots.every((root, index) => root === controller!.roots[index])) {
     controller.update(resetHome); return
   }
@@ -34,8 +35,8 @@ export function setupDriveDirectories(resetHome = false) {
   const cleanup = new AbortController()
   let navigation = new AbortController(), current = new URL(location.href), route = driveRoute(current)
   let active = document.body.dataset.slug === "Share/index", currentPath = route.path
-  let positioned = new WeakSet<HTMLDetailsElement>()
-  const loaders = new WeakMap<HTMLDetailsElement, () => Promise<void>>()
+  let positioned = new WeakSet<DirectoryDisclosure>()
+  const loaders = new WeakMap<DirectoryDisclosure, () => Promise<void>>()
   const loadedPages = new WeakMap<HTMLUListElement, number>()
   const signatures = new WeakMap<HTMLUListElement, string>()
   const shareKey = (id: string, path: string) => `share:${JSON.stringify([id, path])}`
@@ -66,29 +67,29 @@ export function setupDriveDirectories(resetHome = false) {
     if (match) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current")
   }
   const markLinks = () => { for (const root of roots) for (const link of root.querySelectorAll<HTMLAnchorElement>("a")) markLink(link) }
-  const closeSiblingBranches = (details: HTMLDetailsElement, animate = false) => {
-    let current: HTMLDetailsElement | null = details
+  const closeSiblingBranches = (details: DirectoryDisclosure, animate = false) => {
+    let current: DirectoryDisclosure | null = details
     while (current?.classList.contains("drive-branch")) {
       const list: HTMLElement | null | undefined = current.parentElement?.parentElement
-      for (const sibling of list?.querySelectorAll<HTMLDetailsElement>(":scope > li > .drive-branch") || []) {
+      for (const sibling of list?.querySelectorAll<DirectoryDisclosure>(":scope > li > .drive-branch") || []) {
         if (sibling === current) continue
-        for (const branch of [sibling, ...sibling.querySelectorAll<HTMLDetailsElement>(".drive-branch")]) {
+        for (const branch of [sibling, ...sibling.querySelectorAll<DirectoryDisclosure>(".drive-branch")]) {
           expanded.delete(branch.dataset.driveTreeKey!)
           setRouteDirectoryOpen(branch, false, animate)
         }
       }
-      current = list?.closest<HTMLDetailsElement>(".drive-branch, .drive-nav") || null
+      current = list?.closest<DirectoryDisclosure>(".drive-branch, .drive-nav") || null
     }
   }
-  const bindArrow = (details: HTMLDetailsElement) => {
-    const button = details.querySelector<HTMLButtonElement>(":scope > summary > .drive-folder-toggle")!
+  const bindArrow = (details: DirectoryDisclosure) => {
+    const button = details.querySelector<HTMLButtonElement>(":scope > .drive-heading > .drive-folder-toggle")!
     const update = () => {
       button.setAttribute("aria-expanded", String(details.open))
-      button.setAttribute("aria-label", `${details.open ? "收起" : "展开"} ${details.querySelector(":scope > summary > a")?.textContent || "目录"}`)
+      button.setAttribute("aria-label", `${details.open ? "收起" : "展开"} ${details.querySelector(":scope > .drive-heading > a")?.textContent || "目录"}`)
     }
     button.addEventListener("click", event => {
       event.preventDefault(); event.stopPropagation()
-      const link = details.querySelector<HTMLAnchorElement>(":scope > summary > a")!
+      const link = details.querySelector<HTMLAnchorElement>(":scope > .drive-heading > a")!
       const target = driveRoute(new URL(link.href))
       if (!details.open || target.view === "share" && driveShareProtected(target.share) && !readDriveShareCode(target.share)) {
         activateDirectoryGroup({ domain: "drive", root: driveDirectoryRoot(details) })
@@ -124,10 +125,10 @@ export function setupDriveDirectories(resetHome = false) {
     item.append(stars); list.replaceChildren(item)
   }
   const branch = (key: string, label: string, href: string, loader: (list: HTMLUListElement) => Promise<void>, protectedShare = false) => {
-    const item = document.createElement("li"), details = document.createElement("details"), summary = document.createElement("summary"), list = document.createElement("ul")
+    const item = document.createElement("li"), details = document.createElement("directory-branch") as DirectoryDisclosure, summary = document.createElement("div"), list = document.createElement("ul")
     item.dataset.driveEntryKey = href
     details.className = "drive-branch"; details.dataset.driveTreeKey = key
-    summary.tabIndex = -1; summary.innerHTML = `<button type="button" class="drive-folder-toggle">${chevron}</button>`
+    summary.className = "drive-heading"; summary.innerHTML = `<button type="button" class="drive-folder-toggle">${chevron}</button>`
     summary.append(linkItem(label, href, label, protectedShare).firstElementChild!)
     details.append(summary, list); item.append(details)
     let loaded = false, loadedAt = 0, pending: Promise<void> | undefined
@@ -171,7 +172,7 @@ export function setupDriveDirectories(resetHome = false) {
         if (details.open) expanded.add(key); else expanded.delete(key)
       }
       if (details.open) void load()
-      for (const other of document.querySelectorAll<HTMLDetailsElement>(".drive-branch")) {
+      for (const other of document.querySelectorAll<DirectoryDisclosure>(".drive-branch")) {
         if (other !== details && other.dataset.driveTreeKey === key) setRouteDirectoryOpen(other, details.open)
       }
     }, { signal: cleanup.signal })
@@ -275,7 +276,7 @@ export function setupDriveDirectories(resetHome = false) {
           for (const entry of media.entries) if (entry.media) mediaNames.set(entry.name, entry.media.title)
         } catch { /* Keep raw names if metadata is unavailable. Authorized file reads still enforce access. */ }
       }
-      const summary = list.parentElement?.querySelector<HTMLAnchorElement>(":scope > summary > a")
+      const summary = list.parentElement?.querySelector<HTMLAnchorElement>(":scope > .drive-heading > a")
       if (summary) {
         summary.href = driveHref("share", listingPath, id, true)
         const text = [...summary.childNodes].find(node => node.nodeType === Node.TEXT_NODE)
@@ -361,8 +362,8 @@ export function setupDriveDirectories(resetHome = false) {
       return file.is_dir?branch(`guest:${child}`,file.name,href,async list=>{const items=await guestItems(child);if(!cleanup.signal.aborted)reconcile(list,items)}):linkItem(file.name,href)
     })
   }
-  const rendering=new WeakMap<HTMLDetailsElement,object>()
-  const render = (root: HTMLDetailsElement) => {
+  const rendering=new WeakMap<DirectoryDisclosure,object>()
+  const render = (root: DirectoryDisclosure) => {
     const list=root.querySelector<HTMLUListElement>("[data-drive-entry-list]")!,request={}
     rendering.set(root,request)
     void Promise.all([fetchDriveEntries(),guestItems('/')]).then(([entries,guest])=>{
@@ -392,7 +393,7 @@ export function setupDriveDirectories(resetHome = false) {
     for (const root of roots) {
       if (group.domain === "drive" && driveDirectoryRoot(root) === group.root) continue
       setRouteDirectoryOpen(root, false, animate)
-      for (const details of root.querySelectorAll<HTMLDetailsElement>(".drive-branch")) {
+      for (const details of root.querySelectorAll<DirectoryDisclosure>(".drive-branch")) {
         expanded.delete(details.dataset.driveTreeKey!)
         setRouteDirectoryOpen(details, false, animate)
       }
@@ -404,10 +405,10 @@ export function setupDriveDirectories(resetHome = false) {
     if (!(event.target instanceof Element) || !event.target.closest("a")) return
     const mouse = event as MouseEvent
     if (mouse.button === 0 && !mouse.ctrlKey && !mouse.metaKey && !mouse.shiftKey && !mouse.altKey) {
-      const details = event.target.closest<HTMLDetailsElement>(".drive-branch, .drive-nav") || root
+      const details = event.target.closest<DirectoryDisclosure>(".drive-branch, .drive-nav") || root
       const link = event.target.closest("a")
-      if (link === details.querySelector(":scope > summary > a")) {
-        for (const child of details.querySelectorAll<HTMLDetailsElement>(".drive-branch")) {
+      if (link === details.querySelector(":scope > .drive-heading > a")) {
+        for (const child of details.querySelectorAll<DirectoryDisclosure>(".drive-branch")) {
           expanded.delete(child.dataset.driveTreeKey!)
           setRouteDirectoryOpen(child, false, false)
         }
@@ -426,7 +427,7 @@ export function setupDriveDirectories(resetHome = false) {
     active = document.body.dataset.slug === "Share/index"; currentPath = route.path
     for (const root of roots) {
       setRouteDirectoryOpen(root, !resetHome && (root.open || active || localStorage.getItem("drive-directory-open") === "true"))
-      for (const details of root.querySelectorAll<HTMLDetailsElement>(".drive-branch")) {
+      for (const details of root.querySelectorAll<DirectoryDisclosure>(".drive-branch")) {
         const key = details.dataset.driveTreeKey!
         setRouteDirectoryOpen(details, !resetHome && (details.open || expanded.has(key) || onPath(key)))
         if (!resetHome && onPath(key)) closeSiblingBranches(details, false)

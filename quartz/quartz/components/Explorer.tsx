@@ -1,3 +1,4 @@
+import { h, type ComponentChildren } from "preact"
 import {isDirectoryListed} from "../util/directoryVisibility"
 import { createHash } from "node:crypto"
 import { QuartzComponent, QuartzComponentConstructor, QuartzComponentProps } from "./types"
@@ -15,6 +16,10 @@ import RecentNotesFactory from "./RecentNotes"
 import { concatenateResources } from "../util/resources"
 import { toolPages } from "../tools/config"
 import { homeIcons } from "../home/icons"
+
+function DirectoryBranch({ children, open, ...props }: { children: ComponentChildren; open?: boolean; class: string }) {
+  return h("directory-branch", { ...props, ...(open ? { open: "" } : {}) }, children)
+}
 
 type OrderEntries = "sort" | "filter" | "map"
 
@@ -81,17 +86,17 @@ export default ((userOpts?: Partial<Options>) => {
     // Per-page allFiles snapshots can differ after incremental builds; using
     // them here would repeatedly discard the same live tree during navigation.
     const directoryVersion = createHash("sha256").update(JSON.stringify([
-      "directory-layout-v21-horizon-realm",
+      "directory-layout-v22-branch",
       opts.title, opts.folderClickBehavior, opts.folderDefaultState, opts.useSavedState,
       cfg.directoryHiddenPatterns, opts.order, opts.sortFn.toString(), opts.filterFn.toString(), opts.mapFn.toString(), toolPages, cfg.locale,
     ])).digest("hex").slice(0, 16)
     const articleRoots = new Set(props.allFiles.filter(file => file.slug && file.slug !== "index" && isListed(file, cfg) && isDirectoryListed(String(file.relativePath??file.slug),cfg.directoryHiddenPatterns) && !/^(tags|Share|Repo|Video)(?:\/|$)/.test(file.slug)).map(file => file.slug!.split("/")[0]))
     const driveDirectory = () => (
       toolPages.map(tool => (
-          <li class="directory-tools directory-drive"><details class="drive-nav" open={props.fileData.slug === tool.slug}>
-            <summary tabindex={-1}><button type="button" class="drive-folder-toggle" aria-label={`展开 ${tool.title}`} aria-expanded={props.fileData.slug === tool.slug}><DirectoryChevron /></button><a href={tool.href} data-no-popover="true">{tool.title}</a></summary>
+          <li class="directory-tools directory-drive"><DirectoryBranch class="drive-nav" open={props.fileData.slug === tool.slug}>
+            <div class="drive-heading"><button type="button" class="drive-folder-toggle" aria-label={`展开 ${tool.title}`} aria-expanded={props.fileData.slug === tool.slug}><DirectoryChevron /></button><a href={tool.href} data-no-popover="true">{tool.title}</a></div>
             <ul data-drive-entry-list aria-busy="true"><li class="drive-nav-status"><LoadingStars label="正在读取 Share 入口" /></li></ul>
-          </details></li>
+          </DirectoryBranch></li>
         ))
     )
     const realmDirectory = (mobile: boolean) => (
@@ -161,14 +166,14 @@ export default ((userOpts?: Partial<Options>) => {
                   </li>)}
                   {Array.from({length:toolPages.length+2},(_,index)=><li class="directory-tools is-loaded">
                     <details class="drive-branch"><summary tabIndex={-1}>
-                      <button class="drive-folder-toggle" type="button" disabled tabIndex={-1}><span class="explorer-skeleton-arrow"/></button>
+                      <span class="drive-folder-toggle" aria-hidden="true"><span class="explorer-skeleton-arrow"/></span>
                       <span class="explorer-skeleton-label" style={`width:${[46,52,50][index%3]}%`}>{'\u00a0'}</span>
                     </summary></details>
                   </li>)}
                   <li class="overflow-end"/>
                 </ul>
               </div>
-              <OverflowList class="explorer-ul">{driveDirectory()}<li class="directory-tools directory-repo"><details class="repo-nav drive-branch" data-repo-nav open={props.fileData.slug?.startsWith("Repo/")}><summary><button type="button" class="drive-folder-toggle" data-repo-toggle aria-label="展开 Repo" aria-expanded={props.fileData.slug?.startsWith("Repo/")}><DirectoryChevron /></button><a href="/Repo/" data-no-popover="true">Repo</a></summary><ul data-repo-nav-list aria-busy="true"><li class="drive-nav-status"><LoadingStars label="正在读取仓库" /></li></ul></details></li><li class="directory-tools directory-video"><details class="video-nav drive-branch" data-video-nav open={props.fileData.slug?.startsWith("Video/")}><summary tabindex={-1}><button type="button" class="drive-folder-toggle" aria-label="展开 Video" aria-expanded={props.fileData.slug?.startsWith("Video/")}><DirectoryChevron /></button><a href="/Video/" data-no-popover="true">Video</a></summary><ul data-video-nav-list aria-busy="true"><li class="drive-nav-status"><LoadingStars label="正在读取视频目录" /></li></ul></details></li></OverflowList>
+              <OverflowList class="explorer-ul">{driveDirectory()}<li class="directory-tools directory-repo"><DirectoryBranch class="repo-nav drive-branch" data-repo-nav open={props.fileData.slug?.startsWith("Repo/")}><div class="drive-heading"><button type="button" class="drive-folder-toggle" data-repo-toggle aria-label="展开 Repo" aria-expanded={props.fileData.slug?.startsWith("Repo/")}><DirectoryChevron /></button><a href="/Repo/" data-no-popover="true">Repo</a></div><ul data-repo-nav-list aria-busy="true"><li class="drive-nav-status"><LoadingStars label="正在读取仓库" /></li></ul></DirectoryBranch></li><li class="directory-tools directory-video"><DirectoryBranch class="video-nav drive-branch" data-video-nav open={props.fileData.slug?.startsWith("Video/")}><div class="drive-heading"><button type="button" class="drive-folder-toggle" aria-label="展开 Video" aria-expanded={props.fileData.slug?.startsWith("Video/")}><DirectoryChevron /></button><a href="/Video/" data-no-popover="true">Video</a></div><ul data-video-nav-list aria-busy="true"><li class="drive-nav-status"><LoadingStars label="正在读取视频目录" /></li></ul></DirectoryBranch></li></OverflowList>
             </div>
           </details>
           {realmDirectory(true)}

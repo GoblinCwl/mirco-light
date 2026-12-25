@@ -38,7 +38,9 @@ export default ((opts?: Partial<CustomContentMetaOptions>) => {
   function CustomContentMetadata({ cfg, fileData, displayClass }: QuartzComponentProps) {
     const text = fileData.text
 
-    if (text) {
+    // Excalidraw scenes are embedded as data attributes and have no article text.
+    const isDrawing = Boolean(fileData.frontmatter?.["excalidraw-plugin"])
+    if (text || (isDrawing && fileData.dates?.[cfg.defaultDateType])) {
       const segments: (string | JSX.Element)[] = []
 
       if (fileData.dates) {
@@ -59,7 +61,7 @@ export default ((opts?: Partial<CustomContentMetaOptions>) => {
       }
 
       // Display reading time if enabled
-      if (options.showReadingTime) {
+      if (options.showReadingTime && text) {
         const { minutes, words: _words } = readingTime(text)
         const displayedTime = i18n(cfg.locale).components.contentMeta.readingTime({
           minutes: Math.ceil(minutes),
