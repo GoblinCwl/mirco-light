@@ -274,6 +274,11 @@ func New(ctx context.Context, app *httpapi.Server, options Options) (runtime *Ru
 			}
 		}
 		app.Adapters.Cache.Invalidate()
+		if strings.HasPrefix(key, "api.sceneCenter.") {
+			if values, err := read(root); err == nil && values["api.sceneCenter.token"] != "" {
+				_ = app.TaskRuns.Trigger(root, "activitywatch-summary")
+			}
+		}
 		app.Repo.Cache.Invalidate()
 		app.Comments.Cache.Invalidate()
 		app.Shares.IndexCache.Invalidate()

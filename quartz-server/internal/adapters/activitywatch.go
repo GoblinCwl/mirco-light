@@ -3,6 +3,7 @@ package adapters
 import (
 	"context"
 	"errors"
+	"net/url"
 	"regexp"
 	"time"
 )
@@ -10,12 +11,18 @@ import (
 var activityColor = regexp.MustCompile(`(?i)^#[a-f0-9]{3}(?:[a-f0-9]{3})?$`)
 
 func (m *Manager) collectActivityWatch(ctx context.Context) (map[string]any, error) {
-	raw, err := m.sceneAW(ctx, "activity/summary?days=7")
+	values, err := m.Settings(ctx)
 	if err != nil {
 		return nil, err
 	}
-	// Only expose public statistics, even if the plugin adds diagnostic fields.
-	invalid := errors.New("情境感知插件返回的活动汇总无效")
+	source := setting(values, "api.sceneCenter.source", "ActivityWatch")
+	result, err := m.sceneCenter(ctx, values, "activity", url.Values{"source": {source}, "days": {"7"}}, 40*time.Second)
+	if err != nil {
+		return nil, err
+	}
+	raw := object(result)
+	// Keep only public statistics in the persisted snapshot.
+	invalid := errors.New("活动数据源返回的七日汇总无效")
 	start, err := time.Parse(time.DateOnly, text(raw["startDate"]))
 	categories, ok := raw["categories"].([]any)
 	daily := list(raw["daily"])

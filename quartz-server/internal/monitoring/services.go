@@ -32,6 +32,7 @@ var definitions = []definition{
 	{"fontinass", "Fontinass", "fontinass", "http://fontinass:8011/", false},
 	{"gitea", "Gitea", "gitea", "http://gitea:3000/api/v1/version", true},
 	{"activitywatch", "ActivityWatch", "activitywatch", "http://host.docker.internal:5600/api/0/info", true},
+	{"sceneCenter", "情景中心", "scene-center-scene-center-1", "http://host.docker.internal:8787/healthz", true},
 	{"astrbot", "AstrBot", "astrbot", "http://astrbot:6185/", false},
 	{"napcat", "NapCat", "napcat", "http://napcat:6099/", false},
 	{"beszel", "Beszel", "beszel", "http://beszel:8090/api/health", true},

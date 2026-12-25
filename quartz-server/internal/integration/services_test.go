@@ -15,7 +15,7 @@ func TestServiceRegistryInitialDataAndCRUD(t *testing.T) {
 	ctx := context.Background()
 	registry := &monitoring.Registry{DB: db, Key: make([]byte, 32)}
 	services, err := registry.Services(ctx, true)
-	if err != nil || len(services) != 11 {
+	if err != nil || len(services) != 12 {
 		t.Fatal("initial service data missing", len(services), err)
 	}
 	for _, service := range services {
@@ -77,7 +77,7 @@ func TestServiceRegistryInitialDataAndCRUD(t *testing.T) {
 		t.Fatal(err)
 	}
 	enabled, err := registry.Services(ctx, true)
-	if err != nil || len(enabled) != 11 {
+	if err != nil || len(enabled) != 12 {
 		t.Fatal(enabled, err)
 	}
 	if err = registry.DeleteService(ctx, custom.ID); err != nil {
@@ -90,7 +90,7 @@ func TestServiceRegistryInitialDataAndCRUD(t *testing.T) {
 		t.Fatal(err)
 	}
 	enabled, err = registry.Services(ctx, true)
-	if err != nil || len(enabled) != 10 {
+	if err != nil || len(enabled) != 11 {
 		t.Fatal("deleted initial service recreated", enabled, err)
 	}
 	var business int

@@ -133,3 +133,22 @@ func TestEncounterWeights(t *testing.T) {
 		}
 	}
 }
+
+func TestSceneCenterSettings(t *testing.T) {
+	for _, key := range []string{"api.sceneCenter.url", "api.sceneCenter.source", "api.sceneCenter.token"} {
+		if !Sensitive(key) {
+			t.Fatal(key)
+		}
+	}
+	for _, v := range []string{"http://user:pw@host", "https://host?token=x", "http://", "http://host/#x"} {
+		if _, err := validate("api.sceneCenter.url", v); err == nil {
+			t.Errorf("unexpected address %s", v)
+		}
+	}
+	if v, err := validate("api.sceneCenter.url", "https://host/prefix/"); err != nil || v != "https://host/prefix" {
+		t.Fatal(v, err)
+	}
+	if v, err := validate("api.sceneCenter.token", " +&?#"); err != nil || v != " +&?#" {
+		t.Fatal(err)
+	}
+}

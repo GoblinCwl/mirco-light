@@ -586,16 +586,19 @@ func TestOpenListAdministratorSession(t *testing.T) {
 }
 
 func TestActualActivityWatchSummary(t *testing.T) {
-	origin, key := os.Getenv("TEST_ASTRBOT_URL"), os.Getenv("TEST_ASTRBOT_PLUGIN_KEY")
+	origin, key := os.Getenv("TEST_SCENE_CENTER_URL"), os.Getenv("TEST_SCENE_CENTER_TOKEN")
 	if origin == "" || key == "" {
-		t.Skip("AstrBot scene plugin fixture not supplied")
+		t.Skip("Scene Center fixture not supplied")
 	}
 	db := testDB(t)
 	manager := adapters.Manager{DB: db, Settings: func(context.Context) (map[string]any, error) {
-		return map[string]any{"api.astrbot.url": origin, "api.astrbot.token": key}, nil
+		return map[string]any{"api.sceneCenter.url": origin, "api.sceneCenter.token": key, "api.sceneCenter.source": os.Getenv("TEST_SCENE_CENTER_SOURCE")}, nil
 	}}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
+	if details, err := manager.Activity(ctx, true); err != nil || details["updatedAt"] == nil || details["threads"] == nil {
+		t.Fatal("Scene Center status unavailable", err)
+	}
 	if err := manager.RefreshSummary(ctx); err != nil {
 		t.Fatal("ActivityWatch aggregate failed", err)
 	}

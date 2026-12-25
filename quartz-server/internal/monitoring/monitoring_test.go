@@ -224,3 +224,15 @@ func TestMinuteHistoryUsesStoredPublicSamples(t *testing.T) {
 		t.Fatal(result)
 	}
 }
+
+func TestSceneCenterIntegration(t *testing.T) {
+	for _, v := range IntegrationOptions(map[string]any{"api.sceneCenter.url": "http://center:8787/", "api.sceneCenter.token": "private"}) {
+		if v["id"] == "sceneCenter" {
+			if v["name"] != "情景中心" || v["url"] != "http://center:8787/healthz" || v["strict"] != true {
+				t.Fatal(v)
+			}
+			return
+		}
+	}
+	t.Fatal("missing scene center")
+}

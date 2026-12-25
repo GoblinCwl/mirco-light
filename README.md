@@ -95,9 +95,11 @@ Quartz 容器内由主进程管理编译与源码监听，由一份受控子进�
 | 仓库与版本 | Gitea、GitHub | Gitea API 和现有 Git 存储；GitHub 提供镜像来源、Release 和用户活动 |
 | 视频 | Bilibili | 后台同步资料；浏览器使用官方播放器 |
 | 评论 | Artalk | 原生评论组件，Go 提供评论管理、头像适配和权限同步 |
-| 状态与活动 | Beszel、ActivityWatch、AstrBot、NapCat | 实时指标、API 和必要的只读数据 |
+| 状态与活动 | 情景中心、Beszel、ActivityWatch、NapCat | 罗盘由情景中心统一提供实时情景、上一站和七日统计，ActivityWatch 单独检查服务状态 |
 | 日历 | 私有日记 | 仅提取限定统计标记 |
 | 一言 | 公开一言 API | Go 合并请求并共享缓存 |
+
+在星枢的「服务 → 服务接入 → 情景中心」填写服务地址、ActivityWatch 数据源名称和情景中心登录密码（Token）。地址只填服务根地址，例如 `http://host.docker.internal:8787`，确保微光集后端能访问。保存后自动刷新七日统计。修改情景中心密码后需同步更新 Token。「服务列表」中的情景中心使用相同地址检查 `/healthz`，健康检查不携带 Token。
 
 ## 部署目录
 

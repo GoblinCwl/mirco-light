@@ -401,6 +401,7 @@ INSERT INTO monitored_services(id,name,integration,container_name,http_url,stric
 ('syncthing','Syncthing','','syncthing','http://syncthing:8384/rest/noauth/health',1,1,60),
 ('gitea','Gitea','gitea','gitea','',1,1,70),
 ('activitywatch','ActivityWatch','activitywatch','activitywatch','',1,1,80),
+('scene-center','情景中心','sceneCenter','scene-center-scene-center-1','',1,1,85),
 ('astrbot','AstrBot','astrbot','astrbot','',0,1,90),
 ('napcat','NapCat','napcat','napcat','',0,1,100),
 ('beszel','Beszel','beszel','beszel','',1,1,110);

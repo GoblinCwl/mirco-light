@@ -4,7 +4,7 @@ import { setupDomainDetails } from "./domainDetails"
 import { setupVisitorSky } from "./visitors"
 import { setActivityCategoryColors } from "./activityColors"
 import { setupAttendanceCalendar } from "./attendance"
-import { activitySceneLabel, createActivityDetails, type ActivityDetails } from "./activityDetails"
+import { missingSceneLabel, createActivityDetails, type ActivityDetails } from "./activityDetails"
 import { setupQQContact } from "./qqContact"
 import { setupRSSSubscription } from "./rssSubscription"
 import { createActivityCategoryDetails, type ActivityCategory } from "./activityCategoryDetails"
@@ -28,7 +28,7 @@ const activityDuration = (seconds: number) => {
 const updateActivityCards = () => {
   document.querySelectorAll<HTMLElement>("[data-home-activity]").forEach((card) => {
     const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 35000)
+    const timeout = setTimeout(() => controller.abort(), 45000)
     window.addCleanup(() => { controller.abort(); clearTimeout(timeout) })
     const status = card.querySelector<HTMLElement>("[data-activity-status]")
     const endpoint = new URL(card.dataset.activityApi ?? "/api/activitywatch", location.origin)
@@ -187,16 +187,13 @@ const updateActivityStatus = () => {
   const details = createActivityDetails(button)
   const controller = new AbortController()
   const currentStatus = document.querySelector<HTMLElement>("[data-activity-current-status]")
-  const show = (state: string, label: string, scene?: string | null) => {
-    const text = activitySceneLabel({ state, label, scene: scene ?? null })
-    dot.dataset.state = state
+  const show = (scene: string | null) => {
+    const text = scene ? `正在 · ${scene}` : missingSceneLabel
+    dot.dataset.state = scene ? "active" : "unknown"
     dot.setAttribute("aria-label", text)
-    if (dot.parentElement) dot.parentElement.title = text
-    if (currentStatus) {
-      currentStatus.textContent = state === "unknown" ? "—" : text
-    }
+    button.title = text
+    if (currentStatus) currentStatus.textContent = text
   }
-  show("unknown", "状态未知")
   let loading = false
   let queued = false
   const update = async () => {
@@ -209,18 +206,16 @@ const updateActivityStatus = () => {
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
       })
       if (!response.ok) throw new Error("Activity status unavailable")
-      const result: Partial<ActivityDetails> & { state: string } = await response.json()
+      const result: ActivityDetails = await response.json()
       if (!dot.isConnected || controller.signal.aborted) return
-      if (result.state === "active") show("active", "活跃", typeof result.scene === "string" ? result.scene : null)
-      else if (result.state === "afk") show("afk", "暂离")
-      else if (result.state === "offline") show("offline", "离线")
-      else show("unknown", "状态未知")
-      if (wantDetails && result.health && Array.isArray(result.recentActivities)) details.render(result as ActivityDetails)
+      if (wantDetails && !Array.isArray(result.threads)) throw new Error("Invalid activity details")
+      show(result.scene)
+      if (wantDetails) details.render(result)
       else if (details.isOpen) queued = true
     } catch {
       if (!controller.signal.aborted) {
-        show("unknown", "状态未知")
-        details.error()
+        show(null)
+        details.render({ scene: null, threads: [], previousScene: null })
       }
     } finally {
       loading = false

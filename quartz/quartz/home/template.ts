@@ -51,8 +51,8 @@ export const renderHomeMarkup = (explore = homeConfig.explore) => `<div class="h
   </div>
   <div class="home-activity-card" data-home-activity data-home-pending aria-busy="true" data-activity-api="/api/activitywatch" aria-label="近七日活动统计">
     ${homeSkeleton("activity")}
-    <div class="home-activity-header"><div class="home-activity-title"><button type="button" class="home-activity-monitor home-title-action" title="状态未知" aria-label="查看当前活动详情" aria-haspopup="dialog" aria-expanded="false"><span class="home-title-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm3.9 5.4-2.7 7.1-7.1 2.7 2.7-7.1 7.1-2.7Zm-3.1 3.1-2.1.8-.8 2.1 2.1-.8.8-2.1Z"/></svg><span class="home-activity-status-dot" data-home-activity-status data-state="unknown" role="status" aria-label="状态未知"></span></span><strong>罗盘</strong></button></div></div>
-    <div class="home-activity-current-status" data-activity-current-status role="status">—</div>
+    <div class="home-activity-header"><div class="home-activity-title"><button type="button" class="home-activity-monitor home-title-action" title="神隠し🍃" aria-label="查看当前活动详情" aria-haspopup="dialog" aria-expanded="false"><span class="home-title-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm3.9 5.4-2.7 7.1-7.1 2.7 2.7-7.1 7.1-2.7Zm-3.1 3.1-2.1.8-.8 2.1 2.1-.8.8-2.1Z"/></svg><span class="home-activity-status-dot" data-home-activity-status data-state="unknown" role="status" aria-label="神隠し🍃"></span></span><strong>罗盘</strong></button></div></div>
+    <div class="home-activity-current-status" data-activity-current-status role="status">神隠し🍃</div>
     <div class="home-activity-total"><span data-activity-range>近 7 日 总计</span><strong data-activity-total>—</strong></div>
     <div class="home-activity-bar" data-activity-bar role="group" aria-label="活动分类时间光谱"></div>
     <div class="home-activity-categories" data-activity-categories></div>

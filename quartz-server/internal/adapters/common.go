@@ -26,6 +26,9 @@ type Manager struct {
 }
 
 func (m *Manager) request(ctx context.Context, method, target string, body any, headers map[string]string) (any, error) {
+	return m.requestWithTimeout(ctx, method, target, body, headers, 30*time.Second)
+}
+func (m *Manager) requestWithTimeout(ctx context.Context, method, target string, body any, headers map[string]string, timeout time.Duration) (any, error) {
 	var reader io.Reader
 	if body != nil {
 		raw, err := json.Marshal(body)
@@ -34,7 +37,7 @@ func (m *Manager) request(ctx context.Context, method, target string, body any, 
 		}
 		reader = strings.NewReader(string(raw))
 	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, method, target, reader)
 	if err != nil {
@@ -48,7 +51,7 @@ func (m *Manager) request(ctx context.Context, method, target string, body any, 
 	}
 	client := m.Client
 	if client == nil {
-		client = &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		client = &http.Client{Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
 	response, err := alerts.Do(client, "首页数据源", req)
 	if err != nil {

@@ -226,7 +226,38 @@
     "type": "url",
     "default": "http://host.docker.internal:5600",
     "max": 1000,
-    "help": "用于星枢服务健康检查。罗盘的实时场景和近七天统计由 AstrBot 情境感知插件提供。"
+    "help": "用于星枢服务健康检查。罗盘数据源在情景中心配置。"
+  },
+  {
+    "key": "api.sceneCenter.url",
+    "public": false,
+    "group": "服务接入",
+    "category": "情景中心",
+    "label": "服务地址",
+    "type": "url",
+    "default": "http://host.docker.internal:8787",
+    "max": 1000
+  },
+  {
+    "key": "api.sceneCenter.source",
+    "public": false,
+    "group": "服务接入",
+    "category": "情景中心",
+    "label": "ActivityWatch 数据源名称",
+    "type": "text",
+    "default": "ActivityWatch",
+    "max": 128
+  },
+  {
+    "key": "api.sceneCenter.token",
+    "public": false,
+    "group": "服务接入",
+    "category": "情景中心",
+    "label": "登录密码（Token）",
+    "type": "password",
+    "default": "",
+    "max": 1024,
+    "help": "用于罗盘的实时情景、历史情景和活动统计。"
   },
   {
     "key": "api.astrbot.url",

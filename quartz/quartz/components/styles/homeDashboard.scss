@@ -204,7 +204,6 @@ body[data-slug="index"] .center > article {
     border-radius: 50%;
     background: var(--gray);
     &[data-state="online"], &[data-state="active"] { background: #22c55e; }
-    &[data-state="afk"] { background: #eab308; }
   }
   .home-activity-card {
     position: relative;
@@ -423,37 +422,7 @@ dialog.activity-details {
     &::-webkit-scrollbar-thumb { background: var(--lightgray); border-radius: 999px; }
     &::-webkit-scrollbar-thumb:hover { background: var(--gray); }
   }
-  .activity-details-section {
-    padding-block: 1rem;
-    & + section { border-top: 1px solid var(--lightgray); }
-  }
-  .activity-details-section-title { display: block; margin-bottom: 0.65rem; color: var(--dark); font-size: 0.85rem; }
-  .activity-details-fields {
-    margin: 0;
-    > div { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr); gap: 0.5rem; margin-block: 0.35rem; }
-    dt { color: var(--gray); }
-    dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-  }
-  .activity-details-entry {
-    overflow-wrap: anywhere;
-    & + .activity-details-entry { margin-top: 0.85rem; }
-    small { display: block; color: var(--gray); font-size: 0.7rem; margin-top: 0.2rem; }
-  }
-  .activity-details-profile {
-    display: grid;
-    grid-template-columns: minmax(4rem, 1fr) minmax(3rem, 3fr) 3rem;
-    align-items: center;
-    gap: 0.75rem;
-    margin-block: 0.5rem;
-    > span:last-child { color: var(--gray); text-align: right; font-variant-numeric: tabular-nums; }
-  }
-  .activity-details-track {
-    height: 5px;
-    overflow: hidden;
-    border-radius: 3px;
-    background: var(--lightgray);
-    > span { display: block; height: 100%; background: var(--secondary); border-radius: inherit; }
-  }
+
 }
 
 @keyframes activity-details-spin { to { transform: rotate(360deg); } }
@@ -1536,93 +1505,90 @@ body[data-slug="index"] .home-star-domains-title {
   svg { width: 1.1rem; height: 1.1rem; color: var(--secondary); flex-shrink: 0; }
 }
 
-// Activity details: a calm navigation panel rather than a form of labeled fields.
 dialog.activity-voyage {
-  width: min(42rem, calc(100vw - 2rem));
-  .activity-details-body { padding: 0 1.5rem 1.25rem; font-size: 0.9rem; }
-  .activity-details-entry small { font-size: 0.8rem; }
-  .activity-details-section-title { font-size: 0.95rem; }
+  --orbit: 3.25rem;
+  --rail: calc(var(--orbit) / 2);
+  --indent: calc(var(--orbit) + 1rem);
+  --branch-line: color-mix(in srgb, var(--tertiary) 45%, var(--lightgray));
+  width: min(34rem, calc(100vw - 2rem));
+
+  .activity-details-body { padding: 0 1.4rem 1.15rem; overflow-wrap: anywhere; }
+  .voyage-caption {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.18rem;
+    font-size: 0.78rem;
+    color: var(--secondary);
+    small { font-size: 0.75rem; font-variant-numeric: tabular-nums; color: var(--gray); }
+  }
   .voyage-now {
     display: flex;
     align-items: center;
     gap: 1rem;
-    padding: 1.5rem 0 1.1rem;
-    small { display: block; color: var(--gray); font-size: 0.82rem; }
-    strong { display: block; margin-top: 0.15rem; font-size: 1.45rem; color: var(--dark); font-family: var(--headerFont); }
+    padding: 1.3rem 0 0.85rem;
+    .voyage-content { flex: 1; min-width: 0; }
+    strong { display: block; font: 700 1.35rem/1.4 var(--headerFont); color: var(--dark); }
   }
-  .voyage-beacon {
-    --beacon: var(--gray);
-    color: var(--beacon);
-    font-size: 2.6rem;
-    line-height: 1;
-    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--beacon) 35%, transparent));
-  }
-  [data-state="active"] .voyage-beacon { --beacon: var(--tertiary); }
-  [data-state="afk"] .voyage-beacon { --beacon: #bb9859; }
-  .voyage-focus {
-    padding: 0 0 1.3rem 0.9rem;
-    border-left: 2px solid var(--tertiary);
-    > strong { color: var(--secondary); font-size: 1rem; font-weight: 600; }
-  }
-  .voyage-window { margin: 0.45rem 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--darkgray); }
-  .voyage-meta { color: var(--gray); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
-  .activity-details-section { padding-block: 1.1rem; }
-  .activity-details-section-title { font-weight: 600; letter-spacing: 0.04em; }
-  .voyage-thread {
-    margin-block: 0.5rem;
-    summary { cursor: pointer; color: var(--secondary); }
-    p { margin-block: 0.4rem; }
-  }
-  .activity-details-track {
-    height: 3px;
-    background: var(--highlight);
-    > span { background: var(--tertiary); box-shadow: 0 0 4px var(--highlight); }
-  }
-  .voyage-timeline { margin: 0.9rem 0 0 0.25rem; padding-left: 1.2rem; border-left: 1px solid var(--lightgray); }
-  .voyage-stop {
+  .voyage-branch, .voyage-previous {
     position: relative;
-    margin-bottom: 1.1rem;
+    padding: 0.62rem 0 0.62rem var(--indent);
+    font-size: 0.95rem;
+    strong { display: block; color: var(--darkgray); font-weight: 500; }
+  }
+  .voyage-branch {
+    &::before, &::after { content: ""; position: absolute; }
     &::before {
-      content: "";
-      position: absolute;
-      left: calc(-1.2rem - 3px);
-      top: 0.4rem;
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
+      left: var(--rail);
+      top: 0;
+      bottom: 50%;
+      width: calc(var(--rail) + 0.25rem);
+      border: solid var(--branch-line);
+      border-width: 0 0 1px 1px;
+      border-bottom-left-radius: 0.75rem;
+    }
+    &:has(+ .voyage-branch) {
+      background: linear-gradient(var(--branch-line), var(--branch-line)) var(--rail) 0 / 1px 100% no-repeat;
+    }
+    &::after {
+      left: calc(var(--orbit) + 0.25rem);
+      top: 50%;
+      transform: translate(-50%, -50%) rotate(45deg);
+      width: 0.35rem;
+      height: 0.35rem;
       background: var(--tertiary);
-      box-shadow: 0 0 0 4px var(--light);
     }
-    > summary {
-      display: flex;
-      flex-direction: column;
-      gap: 0.12rem;
-      list-style: none;
-      cursor: pointer;
-      &::-webkit-details-marker { display: none; }
-      strong { color: var(--dark); font-size: 0.85rem; font-weight: 500; }
-      &:hover strong { color: var(--secondary); }
-      &:focus-visible { outline: 1px solid var(--secondary); outline-offset: 3px; }
-      &::after { content: "⌄"; position: absolute; right: 0; top: 0; color: var(--gray); font-size: 0.85rem; }
+  }
+  .voyage-previous {
+    margin-top: 0.7rem;
+    padding-block: 1rem 0;
+    border-top: 1px solid var(--lightgray);
+    color: var(--darkgray);
+    font-size: 0.9rem;
+    .voyage-caption { color: var(--gray); }
+    .voyage-history {
+      position: absolute;
+      left: var(--rail);
+      top: calc(50% + 0.5rem);
+      transform: translate(-50%, -50%);
+      color: var(--gray);
+      svg { display: block; width: 1.25rem; height: 1.25rem; }
     }
-    &[open] > summary::after { content: "⌃"; }
-    .voyage-window { margin-top: 0.5rem; padding-left: 0.6rem; border-left: 2px solid var(--highlight); }
   }
   @media (max-width: 600px) {
-    .activity-details-body { padding-inline: 1rem; }
-    .voyage-now strong { font-size: 1.25rem; }
+    --orbit: 2.5rem;
+    .voyage-now strong { font-size: 1.15rem; }
   }
-}
-
-dialog.activity-voyage {
   .voyage-beacon {
     --beacon: #8296ab;
     --nova-period: 7s;
     display: block;
     position: relative;
-    flex: 0 0 4rem;
-    width: 4rem;
-    height: 4rem;
+    flex: 0 0 var(--orbit);
+    width: var(--orbit);
+    height: var(--orbit);
+    color: var(--beacon);
     filter: drop-shadow(0 0 5px color-mix(in srgb, var(--beacon) 60%, transparent));
     svg { display: block; width: 100%; height: 100%; }
     &::before, &::after {
@@ -1637,12 +1603,7 @@ dialog.activity-voyage {
     &::after { animation-delay: calc(var(--nova-period) / -2); }
   }
   [data-state="active"] .voyage-beacon { --beacon: #53b8a6; --nova-period: 2.8s; }
-  [data-state="afk"] .voyage-beacon { --beacon: #c5a15f; --nova-period: 5s; }
-  [data-state="offline"] .voyage-beacon { --beacon: #8296ab; --nova-period: 7s; }
   .voyage-supernova-rays { transform-origin: center; animation: voyage-nova-turn 36s linear infinite; }
-  [data-state="afk"] .voyage-supernova-rays { animation-duration: 60s; }
-  [data-state="offline"] .voyage-supernova-rays { animation-duration: 90s; opacity: 0.55; }
-  .voyage-current-scene { display: block; margin-top: 0.25rem; color: var(--secondary); font-size: 0.85rem; }
   @media (prefers-reduced-motion: reduce) {
     .voyage-beacon::before, .voyage-beacon::after, .voyage-supernova-rays { animation: none; }
   }
